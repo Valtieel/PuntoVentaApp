@@ -1,0 +1,381 @@
+@keyframes login-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px); }
+  40% { transform: translateX(9px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes login-enter {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: none; }
+}
+
+.login-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+}
+
+.login-panel {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  overflow: hidden;
+}
+
+/* --- Panel izquierdo --- */
+
+.login-left {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 48px;
+  background: var(--accent);
+  color: #fff;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.login-brand-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.login-brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.login-brand-name {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.login-brand-sub {
+  font-size: 15px;
+  color: #e4dcf9;
+}
+
+.login-clock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-greeting {
+  font-size: 20px;
+  font-weight: 500;
+  color: #e4dcf9;
+}
+
+.login-time {
+  font-size: 72px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-date {
+  font-size: 17px;
+  color: #e4dcf9;
+}
+
+.login-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  color: #e4dcf9;
+}
+
+.login-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: #7ee2a8;
+}
+
+/* --- Panel derecho --- */
+
+.login-right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 48px 64px;
+}
+
+/* --- Selección de usuario --- */
+
+.login-users-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 32px;
+  animation: login-enter 260ms ease-out;
+}
+
+.login-users-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.login-users-title {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.login-users-subtitle {
+  font-size: 17px;
+  color: var(--muted);
+}
+
+.login-users-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.login-user-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 108px;
+  padding: 0 22px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--border);
+}
+
+.login-user-card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 2px 0 var(--accent);
+}
+
+.login-user-card:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.login-user-avatar {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  border-radius: 29px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.login-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.login-user-name {
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.login-user-role {
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--surface2);
+  color: var(--muted);
+}
+
+.login-user-role.owner {
+  background: var(--accent);
+  color: #fff;
+}
+
+/* --- Ingreso de PIN --- */
+
+.login-pin-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  animation: login-enter 260ms ease-out;
+}
+
+.login-back {
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.login-back:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.login-pin-center {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-top: -24px;
+}
+
+.login-pin-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.login-pin-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.login-pin-hello {
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.login-pin-instruction {
+  font-size: 16px;
+  color: var(--muted);
+}
+
+.login-pin-dots-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  min-height: 66px;
+}
+
+.login-pin-dots {
+  display: flex;
+  gap: 16px;
+  height: 24px;
+  align-items: center;
+}
+
+.login-pin-dots.shake {
+  animation: login-shake 380ms ease-out;
+}
+
+.login-pin-dot {
+  width: 20px;
+  height: 20px;
+  border-radius: 10px;
+  border: 2px solid var(--border);
+  background: transparent;
+  transition: background 120ms, border-color 120ms;
+}
+
+.login-pin-dot.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.login-pin-dot.error {
+  border-color: var(--danger);
+}
+
+.login-pin-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.login-numpad {
+  display: grid;
+  grid-template-columns: repeat(3, 88px);
+  gap: 12px;
+}
+
+.login-numpad-key {
+  height: 66px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 26px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.login-numpad-key:hover {
+  border-color: var(--accent);
+}
+
+.login-numpad-key:active {
+  transform: translateY(2px);
+  box-shadow: none;
+  background: var(--accent-soft);
+}
+
+.login-numpad-key.del {
+  background: var(--surface2);
+  border-color: var(--surface2);
+  box-shadow: none;
+}
+
+.login-numpad-blank {
+  height: 66px;
+}

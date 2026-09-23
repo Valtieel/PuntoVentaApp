@@ -1,0 +1,49 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  usuarios: {
+    listar: () => ipcRenderer.invoke('usuarios:listar'),
+    crear: (u) => ipcRenderer.invoke('usuarios:crear', u),
+    actualizar: (u) => ipcRenderer.invoke('usuarios:actualizar', u),
+    eliminar: (id) => ipcRenderer.invoke('usuarios:eliminar', id),
+    validarPin: (data) => ipcRenderer.invoke('usuarios:validarPin', data),
+  },
+  productos: {
+    listar: () => ipcRenderer.invoke('productos:listar'),
+    categorias: () => ipcRenderer.invoke('productos:categorias'),
+    buscarPorCodigo: (codigo) => ipcRenderer.invoke('productos:buscarPorCodigo', codigo),
+    crear: (producto) => ipcRenderer.invoke('productos:crear', producto),
+    actualizar: (producto) => ipcRenderer.invoke('productos:actualizar', producto),
+    eliminar: (id) => ipcRenderer.invoke('productos:eliminar', id),
+    actualizarPreciosPorcentaje: (data) => ipcRenderer.invoke('productos:actualizarPreciosPorcentaje', data),
+  },
+  stock: {
+    ajustar: (data) => ipcRenderer.invoke('stock:ajustar', data),
+    bajo: () => ipcRenderer.invoke('stock:bajo'),
+  },
+  ventas: {
+    crear: (data) => ipcRenderer.invoke('ventas:crear', data),
+    listar: (rango) => ipcRenderer.invoke('ventas:listar', rango),
+    detalle: (ventaId) => ipcRenderer.invoke('ventas:detalle', ventaId),
+  },
+  reportes: {
+    resumen: (rango) => ipcRenderer.invoke('reportes:resumen', rango),
+    masVendidos: (params) => ipcRenderer.invoke('reportes:masVendidos', params),
+    porDia: (rango) => ipcRenderer.invoke('reportes:porDia', rango),
+    comparar: (params) => ipcRenderer.invoke('reportes:comparar', params),
+  },
+  proveedores: {
+    listar: () => ipcRenderer.invoke('proveedores:listar'),
+    crear: (p) => ipcRenderer.invoke('proveedores:crear', p),
+    eliminar: (id) => ipcRenderer.invoke('proveedores:eliminar', id),
+  },
+  compras: {
+    registrar: (data) => ipcRenderer.invoke('compras:registrar', data),
+    listar: (rango) => ipcRenderer.invoke('compras:listar', rango),
+    detalle: (compraId) => ipcRenderer.invoke('compras:detalle', compraId),
+  },
+  backup: {
+    exportar: () => ipcRenderer.invoke('backup:exportar'),
+    importar: () => ipcRenderer.invoke('backup:importar'),
+  },
+});

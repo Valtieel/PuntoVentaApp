@@ -1,0 +1,360 @@
+.rep-root {
+  padding: 28px;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.rep-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.rep-title {
+  font-size: 28px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+
+.rep-subtitle {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.rep-tabs {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface2);
+}
+
+.rep-tabs button {
+  height: 42px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rep-tabs button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.rep-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px;
+}
+
+.rep-kpi-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.rep-kpi-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.rep-kpi-value {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.rep-kpi-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rep-kpi-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rep-kpi-chip.up {
+  background: #e3f4ea;
+  color: #1c7c47;
+}
+
+.rep-kpi-chip.down {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.rep-kpi-prev {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rep-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 14px;
+}
+
+.rep-col-left {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.rep-chart-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  min-height: 220px;
+}
+
+.rep-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rep-chart-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.rep-chart-legend {
+  display: flex;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rep-chart-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.rep-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.rep-dot.accent { background: var(--accent); }
+.rep-dot.border { background: var(--border); }
+.rep-dot.danger { border-radius: 5px; width: 10px; height: 10px; background: var(--danger); }
+
+.rep-chart-bars {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  align-items: end;
+  border-bottom: 1px solid var(--border);
+}
+
+.rep-chart-col {
+  display: flex;
+  justify-content: center;
+}
+
+.rep-chart-bar-pair {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.rep-bar-actual {
+  width: 22px;
+  border-radius: 5px 5px 0 0;
+  background: var(--accent);
+  display: block;
+}
+
+.rep-bar-anterior {
+  width: 14px;
+  border-radius: 4px 4px 0 0;
+  background: var(--border);
+  display: block;
+}
+
+.rep-chart-labels {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+}
+
+.rep-chart-labels span {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.rep-alertas-card,
+.rep-top-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.rep-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px 10px;
+}
+
+.rep-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.rep-card-sub {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rep-empty {
+  padding: 24px 20px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.rep-alerta-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px 110px;
+  gap: 12px;
+  align-items: center;
+  height: 40px;
+  padding: 0 20px;
+  border-top: 1px solid var(--border);
+  font-size: 15px;
+}
+
+.rep-alerta-nombre {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rep-alerta-stock {
+  text-align: right;
+  font-weight: 700;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+
+.rep-alerta-min {
+  text-align: right;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rep-top-card {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.rep-top-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 20px;
+  border-top: 1px solid var(--border);
+}
+
+.rep-top-rank {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.rep-top-mid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.rep-top-nombre {
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rep-top-bar-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--surface2);
+  display: block;
+}
+
+.rep-top-bar-fill {
+  display: block;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.rep-top-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.rep-top-total {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rep-top-qty {
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}

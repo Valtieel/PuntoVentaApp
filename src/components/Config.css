@@ -1,0 +1,286 @@
+.cfg-root {
+  padding: 28px;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.cfg-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.cfg-title {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.cfg-backup-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.cfg-btn-backup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cfg-btn-backup:hover {
+  background: var(--surface2);
+}
+
+.cfg-section-title {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.cfg-grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+
+/* --- Tabla de usuarios --- */
+
+.cfg-users-table-wrap {
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.cfg-users-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 84px;
+  gap: 12px;
+  padding: 0 16px;
+  height: 40px;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cfg-user-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 110px 84px;
+  gap: 12px;
+  align-items: center;
+  height: 62px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+}
+
+.cfg-user-row:last-child {
+  border-bottom: none;
+}
+
+.cfg-user-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-weight: 600;
+}
+
+.cfg-user-avatar {
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: 19px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.cfg-role-badge {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 12px;
+  background: var(--surface2);
+  color: var(--muted);
+}
+
+.cfg-role-badge.owner {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.cfg-user-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.cfg-icon-btn {
+  width: 38px;
+  height: 38px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cfg-icon-btn:hover {
+  background: var(--surface2);
+  color: var(--text);
+}
+
+.cfg-icon-btn.danger:hover {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* --- Form de usuario --- */
+
+.cfg-form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.cfg-form-title {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cfg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cfg-field > span:first-child {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.cfg-field input {
+  height: 48px;
+  width: 100%;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.cfg-field input:focus {
+  border-color: var(--accent);
+}
+
+.cfg-field-hint {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cfg-pin-wrap {
+  position: relative;
+}
+
+.cfg-pin-wrap input {
+  padding-right: 84px;
+  font-family: 'IBM Plex Mono', monospace;
+  letter-spacing: 0.15em;
+}
+
+.cfg-pin-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.cfg-rol-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface2);
+}
+
+.cfg-rol-toggle button {
+  height: 42px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cfg-rol-toggle button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.cfg-btn-crear {
+  height: 50px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cfg-btn-crear:hover {
+  background: var(--accent-hover);
+}
+
+.cfg-btn-cancelar-inline {
+  height: 40px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cfg-btn-cancelar-inline:hover {
+  color: var(--text);
+}

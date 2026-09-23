@@ -1,0 +1,397 @@
+.stk-root {
+  padding: 28px;
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.stk-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stk-title {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.stk-subtitle {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.stk-search-wrap {
+  position: relative;
+}
+
+.stk-search-icon {
+  position: absolute;
+  left: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.stk-search {
+  width: 100%;
+  height: 60px;
+  padding: 0 18px 0 50px;
+  font-size: 19px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+}
+
+.stk-search:focus {
+  border-color: var(--accent);
+}
+
+.stk-cats {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.stk-cat-btn {
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.stk-cat-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.stk-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.stk-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.stk-table th {
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+}
+
+.stk-table th.right {
+  text-align: right;
+}
+
+.stk-table td {
+  padding: 12px 18px;
+  font-size: 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stk-table td.right {
+  text-align: right;
+}
+
+.stk-table tr:last-child td {
+  border-bottom: none;
+}
+
+.stk-table tr.low-stock {
+  background: var(--danger-soft);
+}
+
+.stk-nombre {
+  font-weight: 600;
+}
+
+.stk-cat-cell {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.stk-precio {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-stock-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.stk-badge-bajo {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--danger);
+  color: #fff;
+}
+
+.stk-stock-value {
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-stock-value.low {
+  color: var(--danger);
+}
+
+.stk-actions {
+  text-align: right;
+}
+
+.stk-btn-ajustar {
+  height: 42px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stk-btn-ajustar:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* --- Modal de ajuste --- */
+
+.stk-modal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stk-modal-eyebrow {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stk-modal-name {
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.stk-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px 24px;
+}
+
+.stk-tipo-toggle {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface2);
+}
+
+.stk-tipo-toggle button {
+  height: 48px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stk-tipo-toggle button.active {
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+.stk-tipo-toggle button.active.ingreso {
+  color: #1c7c47;
+}
+
+.stk-tipo-toggle button.active.egreso {
+  color: var(--danger);
+}
+
+.stk-cantidad-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.stk-cantidad-control {
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.stk-cantidad-control button {
+  width: 56px;
+  height: 60px;
+  border: none;
+  background: var(--surface2);
+  font-size: 26px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.stk-cantidad-control button:hover {
+  background: var(--border);
+}
+
+.stk-cantidad-control span {
+  width: 110px;
+  text-align: center;
+  font-size: 32px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-cantidad-control span.ingreso {
+  color: #1c7c47;
+}
+
+.stk-cantidad-control span.egreso {
+  color: var(--danger);
+}
+
+.stk-cantidad-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-left: auto;
+  text-align: right;
+}
+
+.stk-cantidad-preview span:first-child {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.stk-cantidad-final {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stk-motivo-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stk-motivo-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.stk-motivo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stk-chip {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 20px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.stk-chip.active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.stk-motivo-otro {
+  height: 46px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  outline: none;
+}
+
+.stk-motivo-otro:focus {
+  border-color: var(--accent);
+}
+
+.stk-modal-actions {
+  display: grid;
+  grid-template-columns: 160px 1fr;
+  gap: 10px;
+  padding: 0 24px 22px;
+}
+
+.stk-btn-cancelar {
+  height: 56px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.stk-btn-cancelar:hover {
+  background: var(--surface2);
+}
+
+.stk-btn-confirmar {
+  height: 56px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.stk-btn-confirmar:hover {
+  background: var(--accent-hover);
+}
