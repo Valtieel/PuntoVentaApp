@@ -12,15 +12,5 @@ files:
   - package.json
 
 win:
-  target:
-    - target: nsis
-      arch:
-        - x64
+  target: nsis
   icon: build/icon.ico
-
-nsis:
-  oneClick: false
-  allowToChangeInstallDirectory: true
-  createDesktopShortcut: true
-  createStartMenuShortcut: true
-  shortcutName: Mercantil+
