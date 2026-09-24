@@ -88,6 +88,13 @@ function Icono({ tipo }) {
 function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerrarSesion, sesionDesde }) {
   const [modoOscuro, setModoOscuro] = useState(false);
   const [turno, setTurno] = useState({ cantidad: 0, total: 0 });
+  const [nombreNegocio, setNombreNegocio] = useState('');
+
+  useEffect(() => {
+    window.api.config.obtener('nombre_negocio').then((valor) => {
+      if (valor) setNombreNegocio(valor);
+    });
+  }, []);
 
   const cargarTurno = useCallback(() => {
     window.api.reportes
@@ -118,8 +125,7 @@ function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerra
         <div className="sb-brand">
           <div className="sb-brand-avatar">MA</div>
           <div className="sb-brand-info">
-            <span className="sb-brand-name">Mi Almacén</span>
-            <span className="sb-brand-sub">Caja 1</span>
+            <span className="sb-brand-name">{nombreNegocio}</span>
           </div>
         </div>
         <div className="sb-user-card">

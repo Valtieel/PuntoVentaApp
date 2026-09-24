@@ -47,7 +47,12 @@ function envolver(fn) {
   };
 }
 
+// --- CONFIG ---
+ipcMain.handle('config:obtener', (e, clave) => db.obtenerConfig(clave));
+ipcMain.handle('config:guardar', envolver((e, { clave, valor }) => db.guardarConfig(clave, valor)));
+
 // --- USUARIOS ---
+ipcMain.handle('usuarios:hay', () => db.hayUsuarios());
 ipcMain.handle('usuarios:listar', () => db.listarUsuarios());
 ipcMain.handle('usuarios:crear', envolver((e, u) => db.crearUsuario(u)));
 ipcMain.handle('usuarios:actualizar', envolver((e, u) => db.actualizarUsuario(u)));

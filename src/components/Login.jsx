@@ -14,12 +14,79 @@ const COLORES_AVATAR = [
   { bg: '#FBE4EA', fg: '#9C2F4E' },
 ];
 
+const ANILLOS_IZQ = [
+  { s: 320, x: -120, y: -80, d: 38, o: 0.10 },
+  { s: 180, x: 260, y: 180, d: 30, o: 0.14 },
+  { s: 420, x: 140, y: 520, d: 46, o: 0.08 },
+  { s: 90, x: 60, y: 300, d: 24, o: 0.18 },
+];
+
+const PUNTOS_IZQ = [
+  { x: 340, y: 90, s: 10, d: 5 },
+  { x: 80, y: 640, s: 14, d: 7 },
+  { x: 300, y: 420, s: 8, d: 6 },
+  { x: 200, y: 120, s: 6, d: 4 },
+  { x: 380, y: 700, s: 12, d: 8 },
+];
+
+const ANILLOS_DER = [
+  { s: 520, x: 320, y: -220, d: 60 },
+  { s: 340, x: -140, y: 400, d: 48 },
+  { s: 160, x: 460, y: 460, d: 34 },
+];
+
 function iniciales(nombre) {
   return nombre.split(' ').map((p) => p[0]).join('').slice(0, 2).toUpperCase();
 }
 
 function colorPara(id) {
   return COLORES_AVATAR[id % COLORES_AVATAR.length];
+}
+
+function LoginBgLeft() {
+  return (
+    <div className="login-bg-left" aria-hidden="true">
+      {ANILLOS_IZQ.map((r, i) => (
+        <span
+          key={'r' + i}
+          className="login-bg-ring"
+          style={{
+            left: r.x, top: r.y, width: r.s, height: r.s,
+            borderColor: `rgba(255,255,255,${r.o})`,
+            animationDuration: `${r.d}s`, animationDelay: `-${i * 7}s`,
+          }}
+        />
+      ))}
+      {PUNTOS_IZQ.map((p, i) => (
+        <span
+          key={'d' + i}
+          className="login-bg-dot"
+          style={{
+            left: p.x, top: p.y, width: p.s, height: p.s,
+            animationDuration: `${p.d}s`, animationDelay: `-${i * 1.3}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function LoginBgRight() {
+  return (
+    <div className="login-bg-right" aria-hidden="true">
+      <div className="login-bg-grid" />
+      {ANILLOS_DER.map((r, i) => (
+        <span
+          key={i}
+          className="login-bg-ring-light"
+          style={{
+            left: r.x, top: r.y, width: r.s, height: r.s,
+            animationDuration: `${r.d}s`, animationDelay: `-${i * 9}s`,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 function Login({ onLogin }) {
@@ -29,11 +96,19 @@ function Login({ onLogin }) {
   const [error, setError] = useState(false);
   const [shakeKey, setShakeKey] = useState(0);
   const [ahora, setAhora] = useState(new Date());
+  const [ultimaVenta, setUltimaVenta] = useState(null);
+  const [nombreNegocio, setNombreNegocio] = useState('');
 
-  const bloqueado = useRef(false); // evita doble submit mientras valida
+  const bloqueado = useRef(false);
 
   useEffect(() => {
     window.api.usuarios.listar().then(setUsuarios);
+    window.api.ventas.listar().then((ventas) => {
+      if (ventas.length > 0) setUltimaVenta(new Date(ventas[0].fecha));
+    });
+    window.api.config.obtener('nombre_negocio').then((valor) => {
+      if (valor) setNombreNegocio(valor);
+    });
   }, []);
 
   useEffect(() => {
@@ -88,7 +163,6 @@ function Login({ onLogin }) {
     confirmarPin(nuevoPin);
   };
 
-  // Atajos de teclado físico
   useEffect(() => {
     const handleKey = (e) => {
       if (!usuarioSeleccionado) return;
@@ -106,12 +180,17 @@ function Login({ onLogin }) {
   const horaLabel = String(hora).padStart(2, '0') + ':' + String(ahora.getMinutes()).padStart(2, '0');
   const fechaLabel = `${DAYS[ahora.getDay()]} ${ahora.getDate()} de ${MONTHS[ahora.getMonth()]}`;
 
+  const estadoLabel = ultimaVenta
+    ? `Sistema listo · última venta ${String(ultimaVenta.getDate()).padStart(2, '0')}/${String(ultimaVenta.getMonth() + 1).padStart(2, '0')} ${String(ultimaVenta.getHours()).padStart(2, '0')}:${String(ultimaVenta.getMinutes()).padStart(2, '0')}`
+    : 'Sistema listo';
+
   const teclas = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', 'del'];
 
   return (
     <div className="login-root">
       <div className="login-panel">
         <div className="login-left">
+          <LoginBgLeft />
           <div className="login-brand">
             <div className="login-brand-icon">
               <svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="#6B3FD1" strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round">
@@ -122,8 +201,7 @@ function Login({ onLogin }) {
               </svg>
             </div>
             <div className="login-brand-text">
-              <span className="login-brand-name">Mi Almacén</span>
-              <span className="login-brand-sub">Caja 1</span>
+              <span className="login-brand-name">{nombreNegocio}</span>
             </div>
           </div>
 
@@ -135,11 +213,12 @@ function Login({ onLogin }) {
 
           <div className="login-status">
             <span className="login-status-dot" />
-            Sistema listo
+            {estadoLabel}
           </div>
         </div>
 
         <div className="login-right">
+          <LoginBgRight />
           {!usuarioSeleccionado ? (
             <div className="login-users-wrap">
               <div className="login-users-header">
@@ -235,6 +314,8 @@ function Login({ onLogin }) {
               </div>
             </div>
           )}
+
+          <div className="login-footer">Desarrollado por Imanol Benitez</div>
         </div>
       </div>
     </div>

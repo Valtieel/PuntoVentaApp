@@ -17,6 +17,7 @@ async function init() {
     crearTablaMovimientos();
     crearTablaUsuarios();
     crearTablasCompras();
+    crearTablaConfig();
     migrarVentasUsuarioId();
     migrarProductosCategoria();
     migrarProductosUnidad();
@@ -27,6 +28,7 @@ async function init() {
     crearTablaMovimientos();
     crearTablaUsuarios();
     crearTablasCompras();
+    crearTablaConfig();
     save();
   }
 }
@@ -94,15 +96,6 @@ function crearTablaUsuarios() {
       rol TEXT NOT NULL DEFAULT 'empleado'
     );
   `);
-
-  const stmt = db.prepare('SELECT COUNT(*) as c FROM usuarios');
-  stmt.step();
-  const cantidad = stmt.getAsObject().c;
-  stmt.free();
-
-  if (cantidad === 0) {
-    db.run("INSERT INTO usuarios (nombre, pin, rol) VALUES ('Dueño', '0000', 'dueño')");
-  }
 }
 
 function crearTablasCompras() {
@@ -130,6 +123,15 @@ function crearTablasCompras() {
       costo_unitario REAL,
       FOREIGN KEY (compra_id) REFERENCES compras(id),
       FOREIGN KEY (producto_id) REFERENCES productos(id)
+    );
+  `);
+}
+
+function crearTablaConfig() {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS config (
+      clave TEXT PRIMARY KEY,
+      valor TEXT
     );
   `);
 }
@@ -171,7 +173,32 @@ function save() {
   fs.writeFileSync(DB_PATH, buffer);
 }
 
+// ============ CONFIG (clave/valor) ============
+
+function obtenerConfig(clave) {
+  const stmt = db.prepare('SELECT valor FROM config WHERE clave = ?');
+  stmt.bind([clave]);
+  let valor = null;
+  if (stmt.step()) valor = stmt.getAsObject().valor;
+  stmt.free();
+  return valor;
+}
+
+function guardarConfig(clave, valor) {
+  db.run('INSERT INTO config (clave, valor) VALUES (?, ?) ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor', [clave, valor]);
+  save();
+  return { success: true };
+}
+
 // ============ USUARIOS ============
+
+function hayUsuarios() {
+  const stmt = db.prepare('SELECT COUNT(*) as c FROM usuarios');
+  stmt.step();
+  const cantidad = stmt.getAsObject().c;
+  stmt.free();
+  return cantidad > 0;
+}
 
 function listarUsuarios() {
   const stmt = db.prepare('SELECT id, nombre, rol FROM usuarios ORDER BY nombre');
@@ -192,11 +219,16 @@ function pinYaExiste(pin, excluirId = null) {
 }
 
 function crearUsuario({ nombre, pin, rol }) {
+  if (!nombre || !nombre.trim()) throw new Error('El nombre es obligatorio');
   if (!/^\d{4,6}$/.test(pin)) throw new Error('El PIN debe tener entre 4 y 6 números');
   if (pinYaExiste(pin)) throw new Error('Ese PIN ya está en uso por otro usuario');
   db.run('INSERT INTO usuarios (nombre, pin, rol) VALUES (?, ?, ?)', [nombre, pin, rol || 'empleado']);
   save();
-  return { success: true };
+  const idStmt = db.prepare('SELECT last_insert_rowid() as id');
+  idStmt.step();
+  const id = idStmt.getAsObject().id;
+  idStmt.free();
+  return { success: true, id };
 }
 
 function actualizarUsuario({ id, nombre, pin, rol }) {
@@ -603,7 +635,8 @@ function importarDB(origen) {
 
 module.exports = {
   init, save,
-  listarUsuarios, crearUsuario, actualizarUsuario, eliminarUsuario, validarPin,
+  obtenerConfig, guardarConfig,
+  hayUsuarios, listarUsuarios, crearUsuario, actualizarUsuario, eliminarUsuario, validarPin,
   listarProductos, listarCategorias, buscarProductoPorCodigo, crearProducto, actualizarProducto, eliminarProducto,
   actualizarPreciosPorPorcentaje,
   ajustarStock, productosStockBajo,

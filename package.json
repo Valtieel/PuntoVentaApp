@@ -1,9 +1,12 @@
 {
-  "name": "pdvapp",
+  "name": "mercantil-plus",
+  "productName": "Mercantil+",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "main": "electron/main.cjs",
+  "author": "Valtiel",
+  "description": "Sistema de punto de venta y control de stock para almacenes, kioscos y verdulerías",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

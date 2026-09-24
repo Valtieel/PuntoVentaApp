@@ -31,6 +31,10 @@ function Config() {
   const [confirmEliminarUsuario, setConfirmEliminarUsuario] = useState(null);
   const [confirmImportar, setConfirmImportar] = useState(false);
 
+  const [nombreNegocio, setNombreNegocio] = useState('');
+  const [aliasTransferencia, setAliasTransferencia] = useState('');
+  const [guardandoDatos, setGuardandoDatos] = useState(false);
+
   const mostrarToast = (msg, tipo = 'error') => {
     setToast({ mensaje: msg, tipo });
     setTimeout(() => setToast(null), 4000);
@@ -41,9 +45,30 @@ function Config() {
     setUsuarios(data);
   };
 
+  const cargarDatosNegocio = async () => {
+    const nombre = await window.api.config.obtener('nombre_negocio');
+    const alias = await window.api.config.obtener('alias_transferencia');
+    setNombreNegocio(nombre || '');
+    setAliasTransferencia(alias || '');
+  };
+
   useEffect(() => {
     cargarUsuarios();
+    cargarDatosNegocio();
   }, []);
+
+  const guardarDatosNegocio = async (e) => {
+    e.preventDefault();
+    if (!nombreNegocio.trim()) {
+      mostrarToast('El nombre del negocio no puede quedar vacío');
+      return;
+    }
+    setGuardandoDatos(true);
+    await window.api.config.guardar('nombre_negocio', nombreNegocio.trim());
+    await window.api.config.guardar('alias_transferencia', aliasTransferencia.trim());
+    setGuardandoDatos(false);
+    mostrarToast('Datos del negocio actualizados.', 'ok');
+  };
 
   const exportarBackup = async () => {
     setMensajeBackup(null);
@@ -139,6 +164,32 @@ function Config() {
           </button>
         </div>
       </div>
+
+      <span className="cfg-section-title">Datos del negocio</span>
+
+      <form onSubmit={guardarDatosNegocio} className="cfg-negocio-card">
+        <div className="cfg-negocio-fields">
+          <label className="cfg-field">
+            <span>Nombre del negocio</span>
+            <input
+              value={nombreNegocio}
+              onChange={(e) => setNombreNegocio(e.target.value)}
+              placeholder="Ej: Almacén Don José"
+            />
+          </label>
+          <label className="cfg-field">
+            <span>Alias de transferencia (para cobros por QR)</span>
+            <input
+              value={aliasTransferencia}
+              onChange={(e) => setAliasTransferencia(e.target.value)}
+              placeholder="Ej: mi.almacen.mp"
+            />
+          </label>
+        </div>
+        <button type="submit" className="cfg-btn-crear" disabled={guardandoDatos}>
+          {guardandoDatos ? 'Guardando...' : 'Guardar cambios'}
+        </button>
+      </form>
 
       <span className="cfg-section-title">Usuarios</span>
 

@@ -13,15 +13,16 @@ function formatearNumero(n) {
 function PuntoDeVenta({ usuario }) {
   const [productos, setProductos] = useState([]);
   const [query, setQuery] = useState('');
-  const [cart, setCart] = useState([]); // [{ id, nombre, precio, unidad, qty }]
+  const [cart, setCart] = useState([]);
   const [modalAbierto, setModalAbierto] = useState(false);
   const [metodoPago, setMetodoPago] = useState('efectivo');
   const [paid, setPaid] = useState('');
   const [ventaConfirmada, setVentaConfirmada] = useState(null);
   const [saleNo, setSaleNo] = useState(1);
   const [lastAddedId, setLastAddedId] = useState(null);
+  const [aliasTransferencia, setAliasTransferencia] = useState('');
 
-  const [pesoModal, setPesoModal] = useState(null); // producto pendiente de cantidad por kg
+  const [pesoModal, setPesoModal] = useState(null);
   const [pesoInput, setPesoInput] = useState('');
 
   const searchRef = useRef(null);
@@ -36,6 +37,9 @@ function PuntoDeVenta({ usuario }) {
 
   useEffect(() => {
     cargarProductos();
+    window.api.config.obtener('alias_transferencia').then((valor) => {
+      if (valor) setAliasTransferencia(valor);
+    });
   }, []);
 
   useEffect(() => {
@@ -188,8 +192,8 @@ function PuntoDeVenta({ usuario }) {
       vuelto: metodoPago === 'efectivo' ? paidNum - total : 0,
     });
     setSaleNo(resultado.ventaId + 1);
-cargarProductos();
-window.dispatchEvent(new Event('app:refrescar-turno'));
+    cargarProductos();
+    window.dispatchEvent(new Event('app:refrescar-turno'));
   };
 
   const nuevaVenta = () => {
@@ -464,7 +468,7 @@ window.dispatchEvent(new Event('app:refrescar-turno'));
                       <div className="pv-qr-placeholder">QR de cobro</div>
                       <div className="pv-qr-info">
                         <span>El cliente escanea el QR o transfiere al alias</span>
-                        <span className="pv-qr-alias">mi.almacen.mp</span>
+                        <span className="pv-qr-alias">{aliasTransferencia || 'Sin configurar'}</span>
                         <span>Confirmá cuando veas el pago acreditado de</span>
                         <span className="pv-qr-total">{formatearPrecio(total)}</span>
                       </div>

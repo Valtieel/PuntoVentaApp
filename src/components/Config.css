@@ -284,3 +284,21 @@
 .cfg-btn-cancelar-inline:hover {
   color: var(--text);
 }
+
+.cfg-negocio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  margin-bottom: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  max-width: 700px;
+}
+
+.cfg-negocio-fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}

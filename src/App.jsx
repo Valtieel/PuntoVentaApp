@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import SetupInicial from './components/SetupInicial';
 import Login from './components/Login';
 import Sidebar from './components/Sidebar';
 import PuntoDeVenta from './components/PuntoDeVenta';
@@ -19,9 +20,22 @@ const ATAJOS = {
 };
 
 function App() {
+  const [cargandoInicio, setCargandoInicio] = useState(true);
+  const [necesitaSetup, setNecesitaSetup] = useState(false);
   const [usuario, setUsuario] = useState(null);
   const [pantalla, setPantalla] = useState('venta');
   const [sesionDesde, setSesionDesde] = useState(null);
+
+  useEffect(() => {
+    window.api.usuarios.hay().then((hay) => {
+      setNecesitaSetup(!hay);
+      setCargandoInicio(false);
+    });
+  }, []);
+
+  const handleSetupCompletado = () => {
+    setNecesitaSetup(false);
+  };
 
   const handleLogin = (u) => {
     setUsuario(u);
@@ -42,7 +56,6 @@ function App() {
     const handleKey = (e) => {
       const destino = ATAJOS[e.key];
       if (!destino) return;
-      // "venta" y "stock" son comunes a ambos roles; el resto solo dueño
       if (destino !== 'venta' && destino !== 'stock' && !esDueño) return;
       e.preventDefault();
       setPantalla(destino);
@@ -51,6 +64,14 @@ function App() {
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [usuario, esDueño]);
+
+  if (cargandoInicio) {
+    return null;
+  }
+
+  if (necesitaSetup) {
+    return <SetupInicial onCompletado={handleSetupCompletado} />;
+  }
 
   if (!usuario) {
     return <Login onLogin={handleLogin} />;

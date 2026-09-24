@@ -1,7 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  config: {
+    obtener: (clave) => ipcRenderer.invoke('config:obtener', clave),
+    guardar: (clave, valor) => ipcRenderer.invoke('config:guardar', { clave, valor }),
+  },
   usuarios: {
+    hay: () => ipcRenderer.invoke('usuarios:hay'),
     listar: () => ipcRenderer.invoke('usuarios:listar'),
     crear: (u) => ipcRenderer.invoke('usuarios:crear', u),
     actualizar: (u) => ipcRenderer.invoke('usuarios:actualizar', u),
