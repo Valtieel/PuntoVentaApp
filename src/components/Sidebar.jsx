@@ -7,7 +7,8 @@ const NAV = [
   { id: 'productos', label: 'Productos', icon: 'prod', atajo: 'F4' },
   { id: 'proveedores', label: 'Proveedores', icon: 'prov', atajo: 'F5' },
   { id: 'reportes', label: 'Reportes', icon: 'rep', atajo: 'F6' },
-  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F7' },
+  { id: 'historial', label: 'Historial', icon: 'hist', atajo: 'F7' },
+  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F8' },
 ];
 
 function inicioDeHoy() {
@@ -74,6 +75,14 @@ function Icono({ tipo }) {
         <path d="M7 16v-5" />
         <path d="M12 16V7" />
         <path d="M17 16v-8" />
+      </svg>
+    );
+  if (tipo === 'hist')
+    return (
+      <svg {...props}>
+        <path d="M3 12a9 9 0 1 0 3-6.7" />
+        <path d="M3 4v4h4" />
+        <path d="M12 7v5l3 3" />
       </svg>
     );
   return (

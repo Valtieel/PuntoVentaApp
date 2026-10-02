@@ -7,6 +7,7 @@ import Stock from './components/Stock';
 import Productos from './components/Productos';
 import Proveedores from './components/Proveedores';
 import Reportes from './components/Reportes';
+import Historial from './components/Historial';
 import Config from './components/Config';
 import './App.css';
 
@@ -16,7 +17,8 @@ const ATAJOS = {
   F4: 'productos',
   F5: 'proveedores',
   F6: 'reportes',
-  F7: 'config',
+  F7: 'historial',
+  F8: 'config',
 };
 
 function App() {
@@ -93,6 +95,7 @@ function App() {
         {pantalla === 'productos' && esDueño && <Productos />}
         {pantalla === 'proveedores' && esDueño && <Proveedores />}
         {pantalla === 'reportes' && esDueño && <Reportes />}
+        {pantalla === 'historial' && esDueño && <Historial />}
         {pantalla === 'config' && esDueño && <Config />}
       </div>
     </div>

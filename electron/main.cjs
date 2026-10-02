@@ -1,6 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Notification } = require('electron');
+const fs = require('fs');
 const path = require('path');
 const db = require('./db/database.cjs');
+
+app.setAppUserModelId('com.mercantilplus.pos');
 
 let mainWindow;
 
@@ -8,11 +11,17 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
+  });
+
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.maximize();
+    mainWindow.show();
   });
 
   if (process.env.NODE_ENV === 'development') {
@@ -23,9 +32,48 @@ function createWindow() {
   }
 }
 
+function mostrarNotificacionesInicio() {
+  const stockBajo = db.productosStockBajo();
+  const porVencer = db.productosPorVencer({ dias: 3 });
+
+  if (stockBajo.length > 0) {
+    new Notification({
+      title: 'Stock bajo',
+      body: stockBajo.length === 1
+        ? `${stockBajo[0].nombre} tiene poco stock.`
+        : `${stockBajo.length} productos tienen poco stock.`,
+    }).show();
+  }
+
+  if (porVencer.length > 0) {
+    new Notification({
+      title: 'Productos por vencer',
+      body: porVencer.length === 1
+        ? `${porVencer[0].nombre} vence pronto.`
+        : `${porVencer.length} productos vencen en los próximos días.`,
+    }).show();
+  }
+}
+
 app.whenReady().then(async () => {
   await db.init();
   createWindow();
+
+  // Backup automático, en segundo plano, sin interrumpir el arranque
+  try {
+    db.backupAutomaticoSiCorresponde();
+  } catch (err) {
+    console.error('Error en backup automático:', err);
+  }
+
+  // Notificaciones de escritorio al abrir, con un pequeño delay
+  setTimeout(() => {
+    try {
+      mostrarNotificacionesInicio();
+    } catch (err) {
+      console.error('Error mostrando notificaciones:', err);
+    }
+  }, 2000);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -67,6 +115,7 @@ ipcMain.handle('productos:crear', envolver((e, producto) => db.crearProducto(pro
 ipcMain.handle('productos:actualizar', envolver((e, producto) => db.actualizarProducto(producto)));
 ipcMain.handle('productos:eliminar', envolver((e, id) => db.eliminarProducto(id)));
 ipcMain.handle('productos:actualizarPreciosPorcentaje', envolver((e, data) => db.actualizarPreciosPorPorcentaje(data)));
+ipcMain.handle('productos:porVencer', (e, params) => db.productosPorVencer(params));
 
 // --- STOCK ---
 ipcMain.handle('stock:ajustar', envolver((e, data) => db.ajustarStock(data)));
@@ -114,6 +163,39 @@ ipcMain.handle('backup:importar', async () => {
     });
     if (canceled || !filePaths[0]) return { success: false };
     return db.importarDB(filePaths[0]);
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+// --- EXPORTAR CSV ---
+ipcMain.handle('export:ventasCSV', async (e, rango) => {
+  try {
+    const csv = db.exportarVentasCSV(rango);
+    const { filePath, canceled } = await dialog.showSaveDialog({
+      title: 'Exportar ventas a CSV',
+      defaultPath: `ventas-${new Date().toISOString().slice(0, 10)}.csv`,
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    });
+    if (canceled || !filePath) return { success: false };
+    fs.writeFileSync(filePath, '\uFEFF' + csv, 'utf8');
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: err.message };
+  }
+});
+
+ipcMain.handle('export:productosCSV', async () => {
+  try {
+    const csv = db.exportarProductosCSV();
+    const { filePath, canceled } = await dialog.showSaveDialog({
+      title: 'Exportar productos a CSV',
+      defaultPath: `productos-${new Date().toISOString().slice(0, 10)}.csv`,
+      filters: [{ name: 'CSV', extensions: ['csv'] }],
+    });
+    if (canceled || !filePath) return { success: false };
+    fs.writeFileSync(filePath, '\uFEFF' + csv, 'utf8');
+    return { success: true };
   } catch (err) {
     return { success: false, error: err.message };
   }

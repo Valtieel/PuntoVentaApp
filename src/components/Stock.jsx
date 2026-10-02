@@ -9,13 +9,20 @@ function formatearNumero(n) {
   return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 }
 
+function formatearFecha(f) {
+  if (!f) return '—';
+  const [y, m, d] = f.split('-');
+  return `${d}/${m}/${y}`;
+}
+
 function Stock() {
   const [productos, setProductos] = useState([]);
   const [categorias, setCategorias] = useState([]);
   const [categoriaActiva, setCategoriaActiva] = useState('Todos');
   const [busqueda, setBusqueda] = useState('');
+  const [porVencer, setPorVencer] = useState([]);
 
-  const [ajuste, setAjuste] = useState(null); // { producto, tipo: 'ingreso'|'egreso', cantidad, motivo, motivoOtro }
+  const [ajuste, setAjuste] = useState(null);
   const [toast, setToast] = useState(null);
 
   const mostrarToast = (mensaje, tipo = 'error') => {
@@ -28,6 +35,8 @@ function Stock() {
     setProductos(data);
     const cats = await window.api.productos.categorias();
     setCategorias(cats);
+    const vencer = await window.api.productos.porVencer({ dias: 7 });
+    setPorVencer(vencer);
   };
 
   useEffect(() => {
@@ -35,7 +44,7 @@ function Stock() {
   }, []);
 
   const abrirAjuste = (producto) => {
-    setAjuste({ producto, tipo: 'ingreso', cantidad: producto.unidad === 'kg' ? 1 : 1, motivo: '', motivoOtro: '' });
+    setAjuste({ producto, tipo: 'ingreso', cantidad: 1, motivo: '', motivoOtro: '' });
   };
 
   const cerrarAjuste = () => setAjuste(null);
@@ -90,6 +99,27 @@ function Stock() {
         <span className="stk-title">Stock</span>
         <span className="stk-subtitle">Consultá qué hay y registrá lo que entra o se rompe.</span>
       </div>
+
+      {porVencer.length > 0 && (
+        <div className="stk-vencer-card">
+          <div className="stk-vencer-header">
+            <span className="stk-vencer-dot" />
+            <span className="stk-vencer-title">Por vencer</span>
+            <span className="stk-vencer-count">{porVencer.length}</span>
+          </div>
+          <div className="stk-vencer-list">
+            {porVencer.map((p) => (
+              <div key={p.id} className={`stk-vencer-item ${p.vencido ? 'vencido' : ''}`}>
+                <span className="stk-vencer-nombre">{p.nombre}</span>
+                <span className="stk-vencer-fecha">
+                  {p.vencido ? 'Vencido el ' : 'Vence el '}
+                  {formatearFecha(p.fecha_vencimiento)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="stk-search-wrap">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="stk-search-icon">

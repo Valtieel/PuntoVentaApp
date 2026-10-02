@@ -395,3 +395,70 @@
 .stk-btn-confirmar:hover {
   background: var(--accent-hover);
 }
+
+.stk-vencer-card {
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.stk-vencer-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stk-vencer-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: #e0a106;
+}
+
+.stk-vencer-title {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.stk-vencer-count {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #fdecc8;
+  color: #8a5a08;
+}
+
+.stk-vencer-list {
+  max-height: 160px;
+  overflow-y: auto;
+}
+
+.stk-vencer-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px 18px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.stk-vencer-item:first-child {
+  border-top: none;
+}
+
+.stk-vencer-nombre {
+  font-weight: 600;
+}
+
+.stk-vencer-fecha {
+  color: #8a5a08;
+}
+
+.stk-vencer-item.vencido .stk-vencer-fecha {
+  color: var(--danger);
+  font-weight: 700;
+}

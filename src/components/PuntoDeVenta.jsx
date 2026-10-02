@@ -464,15 +464,12 @@ function PuntoDeVenta({ usuario }) {
                       </div>
                     </div>
                   ) : (
-                    <div className="pv-qr-box">
-                      <div className="pv-qr-placeholder">QR de cobro</div>
-                      <div className="pv-qr-info">
-                        <span>El cliente escanea el QR o transfiere al alias</span>
-                        <span className="pv-qr-alias">{aliasTransferencia || 'Sin configurar'}</span>
-                        <span>Confirmá cuando veas el pago acreditado de</span>
-                        <span className="pv-qr-total">{formatearPrecio(total)}</span>
-                      </div>
-                    </div>
+                    <div className="pv-transfer-box">
+  <span className="pv-transfer-label">Transferí al alias</span>
+  <span className="pv-transfer-alias">{aliasTransferencia || 'Sin configurar'}</span>
+  <span className="pv-transfer-hint">Confirmá cuando veas el pago acreditado</span>
+  <span className="pv-transfer-total">{formatearPrecio(total)}</span>
+</div>
                   )}
                 </div>
 

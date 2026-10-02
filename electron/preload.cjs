@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld('api', {
     actualizar: (producto) => ipcRenderer.invoke('productos:actualizar', producto),
     eliminar: (id) => ipcRenderer.invoke('productos:eliminar', id),
     actualizarPreciosPorcentaje: (data) => ipcRenderer.invoke('productos:actualizarPreciosPorcentaje', data),
+    porVencer: (params) => ipcRenderer.invoke('productos:porVencer', params),
   },
   stock: {
     ajustar: (data) => ipcRenderer.invoke('stock:ajustar', data),
@@ -50,5 +51,9 @@ contextBridge.exposeInMainWorld('api', {
   backup: {
     exportar: () => ipcRenderer.invoke('backup:exportar'),
     importar: () => ipcRenderer.invoke('backup:importar'),
+  },
+  exportar: {
+    ventasCSV: (rango) => ipcRenderer.invoke('export:ventasCSV', rango),
+    productosCSV: () => ipcRenderer.invoke('export:productosCSV'),
   },
 });

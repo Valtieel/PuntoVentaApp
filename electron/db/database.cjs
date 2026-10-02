@@ -6,6 +6,7 @@ const { app } = require('electron');
 let SQL;
 let db;
 const DB_PATH = path.join(app.getPath('userData'), 'pdv.sqlite');
+const BACKUPS_DIR = path.join(app.getPath('userData'), 'backups');
 
 async function init() {
   SQL = await initSqlJs();
@@ -21,6 +22,7 @@ async function init() {
     migrarVentasUsuarioId();
     migrarProductosCategoria();
     migrarProductosUnidad();
+    migrarProductosVencimiento();
   } else {
     db = new SQL.Database();
     crearTablas();
@@ -44,7 +46,8 @@ function crearTablas() {
       precio REAL NOT NULL,
       costo REAL,
       stock REAL DEFAULT 0,
-      stock_minimo REAL DEFAULT 0
+      stock_minimo REAL DEFAULT 0,
+      fecha_vencimiento TEXT
     );
   `);
 }
@@ -167,6 +170,12 @@ function migrarProductosUnidad() {
   }
 }
 
+function migrarProductosVencimiento() {
+  if (!columnaExiste('productos', 'fecha_vencimiento')) {
+    db.run('ALTER TABLE productos ADD COLUMN fecha_vencimiento TEXT');
+  }
+}
+
 function save() {
   const data = db.export();
   const buffer = Buffer.from(data);
@@ -285,7 +294,7 @@ function buscarProductoPorCodigo(codigo_barras) {
   return resultado;
 }
 
-function crearProducto({ nombre, codigo_barras, categoria, unidad, precio, costo, stock, stock_minimo }) {
+function crearProducto({ nombre, codigo_barras, categoria, unidad, precio, costo, stock, stock_minimo, fecha_vencimiento }) {
   if (!nombre || !nombre.trim()) throw new Error('El nombre es obligatorio');
   if (!precio || precio <= 0) throw new Error('El precio debe ser mayor a 0');
 
@@ -295,14 +304,14 @@ function crearProducto({ nombre, codigo_barras, categoria, unidad, precio, costo
   }
 
   db.run(
-    'INSERT INTO productos (nombre, codigo_barras, categoria, unidad, precio, costo, stock, stock_minimo) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    [nombre, codigo_barras || null, categoria || null, unidad || 'unidad', precio, costo || null, stock || 0, stock_minimo || 0]
+    'INSERT INTO productos (nombre, codigo_barras, categoria, unidad, precio, costo, stock, stock_minimo, fecha_vencimiento) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [nombre, codigo_barras || null, categoria || null, unidad || 'unidad', precio, costo || null, stock || 0, stock_minimo || 0, fecha_vencimiento || null]
   );
   save();
   return { success: true };
 }
 
-function actualizarProducto({ id, nombre, codigo_barras, categoria, unidad, precio, costo, stock, stock_minimo }) {
+function actualizarProducto({ id, nombre, codigo_barras, categoria, unidad, precio, costo, stock, stock_minimo, fecha_vencimiento }) {
   if (!nombre || !nombre.trim()) throw new Error('El nombre es obligatorio');
   if (!precio || precio <= 0) throw new Error('El precio debe ser mayor a 0');
 
@@ -314,9 +323,9 @@ function actualizarProducto({ id, nombre, codigo_barras, categoria, unidad, prec
   }
 
   db.run(
-    `UPDATE productos SET nombre = ?, codigo_barras = ?, categoria = ?, unidad = ?, precio = ?, costo = ?, stock = ?, stock_minimo = ?
+    `UPDATE productos SET nombre = ?, codigo_barras = ?, categoria = ?, unidad = ?, precio = ?, costo = ?, stock = ?, stock_minimo = ?, fecha_vencimiento = ?
      WHERE id = ?`,
-    [nombre, codigo_barras || null, categoria || null, unidad || 'unidad', precio, costo || null, stock || 0, stock_minimo || 0, id]
+    [nombre, codigo_barras || null, categoria || null, unidad || 'unidad', precio, costo || null, stock || 0, stock_minimo || 0, fecha_vencimiento || null, id]
   );
   save();
   return { success: true };
@@ -337,6 +346,26 @@ function actualizarPreciosPorPorcentaje({ categoria, porcentaje }) {
   }
   save();
   return { success: true };
+}
+
+function productosPorVencer({ dias = 7 } = {}) {
+  const hoy = new Date();
+  const limite = new Date(hoy.getTime() + dias * 24 * 60 * 60 * 1000);
+  const hoyStr = hoy.toISOString().slice(0, 10);
+  const limiteStr = limite.toISOString().slice(0, 10);
+
+  const stmt = db.prepare(`
+    SELECT * FROM productos
+    WHERE fecha_vencimiento IS NOT NULL AND fecha_vencimiento != ''
+    ORDER BY fecha_vencimiento ASC
+  `);
+  const todos = [];
+  while (stmt.step()) todos.push(stmt.getAsObject());
+  stmt.free();
+
+  return todos
+    .filter((p) => p.fecha_vencimiento <= limiteStr)
+    .map((p) => ({ ...p, vencido: p.fecha_vencimiento < hoyStr }));
 }
 
 // ============ STOCK ============
@@ -458,17 +487,27 @@ function detalleVenta(venta_id) {
 
 function resumenVentas({ desde, hasta }) {
   const stmt = db.prepare(`
-    SELECT COUNT(DISTINCT v.id) as cantidad, COALESCE(SUM(v.total), 0) as total,
-           COALESCE(SUM((vi.precio_unitario - COALESCE(vi.costo_unitario, 0)) * vi.cantidad), 0) as ganancia
-    FROM ventas v
-    LEFT JOIN venta_items vi ON vi.venta_id = v.id
-    WHERE v.fecha BETWEEN ? AND ?
+    SELECT COUNT(*) as cantidad, COALESCE(SUM(total), 0) as total
+    FROM ventas
+    WHERE fecha BETWEEN ? AND ?
   `);
   stmt.bind([desde, hasta]);
   stmt.step();
-  const resultado = stmt.getAsObject();
+  const base = stmt.getAsObject();
   stmt.free();
-  return resultado;
+
+  const stmtGanancia = db.prepare(`
+    SELECT COALESCE(SUM((vi.precio_unitario - COALESCE(vi.costo_unitario, 0)) * vi.cantidad), 0) as ganancia
+    FROM venta_items vi
+    JOIN ventas v ON v.id = vi.venta_id
+    WHERE v.fecha BETWEEN ? AND ?
+  `);
+  stmtGanancia.bind([desde, hasta]);
+  stmtGanancia.step();
+  const ganancia = stmtGanancia.getAsObject().ganancia;
+  stmtGanancia.free();
+
+  return { cantidad: base.cantidad, total: base.total, ganancia };
 }
 
 function ventasPorDia({ desde, hasta }) {
@@ -522,6 +561,59 @@ function productosMasVendidos({ desde, hasta, limite = 10 }) {
   return resultados;
 }
 
+// ============ EXPORTAR CSV ============
+
+function escaparCSV(valor) {
+  if (valor === null || valor === undefined) return '';
+  const str = String(valor);
+  if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+  return str;
+}
+
+function exportarVentasCSV({ desde, hasta }) {
+  const ventas = listarVentas({ desde, hasta });
+  const filas = [['N°', 'Fecha', 'Hora', 'Usuario', 'Método de pago', 'Total']];
+
+  for (const v of ventas) {
+    const d = new Date(v.fecha);
+    const fecha = d.toLocaleDateString('es-AR');
+    const hora = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    filas.push([
+      v.id,
+      fecha,
+      hora,
+      v.usuario_nombre || '',
+      v.metodo_pago === 'qr' ? 'Transferencia' : 'Efectivo',
+      v.total,
+    ]);
+  }
+
+  return filas.map((fila) => fila.map(escaparCSV).join(',')).join('\n');
+}
+
+function exportarProductosCSV() {
+  const productos = listarProductos();
+  const filas = [['Nombre', 'Categoría', 'Código de barras', 'Unidad', 'Precio', 'Costo', 'Stock', 'Stock mínimo', 'Vencimiento']];
+
+  for (const p of productos) {
+    filas.push([
+      p.nombre,
+      p.categoria || '',
+      p.codigo_barras || '',
+      p.unidad,
+      p.precio,
+      p.costo || '',
+      p.stock,
+      p.stock_minimo,
+      p.fecha_vencimiento || '',
+    ]);
+  }
+
+  return filas.map((fila) => fila.map(escaparCSV).join(',')).join('\n');
+}
+
 // ============ PROVEEDORES Y COMPRAS ============
 
 function listarProveedores() {
@@ -567,6 +659,10 @@ function registrarCompra({ proveedor_id, items, actualizarCosto }) {
 
       if (actualizarCosto && item.costo_unitario) {
         db.run('UPDATE productos SET costo = ? WHERE id = ?', [item.costo_unitario, item.producto_id]);
+      }
+
+      if (item.fecha_vencimiento) {
+        db.run('UPDATE productos SET fecha_vencimiento = ? WHERE id = ?', [item.fecha_vencimiento, item.producto_id]);
       }
 
       db.run(
@@ -633,16 +729,48 @@ function importarDB(origen) {
   return { success: true, mensaje: 'Reiniciá la app para aplicar los cambios' };
 }
 
+function backupAutomaticoSiCorresponde() {
+  const ultimoStr = obtenerConfig('ultimo_backup_automatico');
+  const ahora = new Date();
+
+  if (ultimoStr) {
+    const ultimo = new Date(ultimoStr);
+    const horasPasadas = (ahora - ultimo) / (1000 * 60 * 60);
+    if (horasPasadas < 24) return { hecho: false };
+  }
+
+  if (!fs.existsSync(BACKUPS_DIR)) {
+    fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+  }
+
+  const nombreArchivo = `backup-auto-${ahora.toISOString().slice(0, 10)}.sqlite`;
+  const destino = path.join(BACKUPS_DIR, nombreArchivo);
+  fs.copyFileSync(DB_PATH, destino);
+
+  // Conservamos solo los últimos 7 backups automáticos
+  const archivos = fs.readdirSync(BACKUPS_DIR)
+    .filter((f) => f.startsWith('backup-auto-'))
+    .sort();
+  while (archivos.length > 7) {
+    const viejo = archivos.shift();
+    fs.unlinkSync(path.join(BACKUPS_DIR, viejo));
+  }
+
+  guardarConfig('ultimo_backup_automatico', ahora.toISOString());
+  return { hecho: true, archivo: nombreArchivo };
+}
+
 module.exports = {
   init, save,
   obtenerConfig, guardarConfig,
   hayUsuarios, listarUsuarios, crearUsuario, actualizarUsuario, eliminarUsuario, validarPin,
   listarProductos, listarCategorias, buscarProductoPorCodigo, crearProducto, actualizarProducto, eliminarProducto,
-  actualizarPreciosPorPorcentaje,
+  actualizarPreciosPorPorcentaje, productosPorVencer,
   ajustarStock, productosStockBajo,
   crearVenta, listarVentas, detalleVenta,
   resumenVentas, productosMasVendidos, ventasPorDia, compararPeriodos,
   listarProveedores, crearProveedor, eliminarProveedor,
   registrarCompra, listarCompras, detalleCompra,
-  exportarDB, importarDB,
+  exportarDB, importarDB, backupAutomaticoSiCorresponde,
+  exportarVentasCSV, exportarProductosCSV,
 };

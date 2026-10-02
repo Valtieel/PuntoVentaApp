@@ -15,10 +15,17 @@ const FORM_VACIO = {
   costo: '',
   stock: '',
   stock_minimo: '',
+  fecha_vencimiento: '',
 };
 
 function formatearNumero(n) {
   return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
+}
+
+function formatearFecha(f) {
+  if (!f) return '—';
+  const [y, m, d] = f.split('-');
+  return `${d}/${m}/${y}`;
 }
 
 function IconoEditar() {
@@ -49,6 +56,7 @@ function Productos() {
   const [editando, setEditando] = useState(false);
   const [busqueda, setBusqueda] = useState('');
   const [soloStockBajo, setSoloStockBajo] = useState(false);
+  const [soloPorVencer, setSoloPorVencer] = useState(false);
 
   const [categoriaAjuste, setCategoriaAjuste] = useState('');
   const [porcentaje, setPorcentaje] = useState('');
@@ -57,9 +65,18 @@ function Productos() {
   const [confirmEliminar, setConfirmEliminar] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const mostrarToast = (mensaje, tipo = 'error') => {
+    const mostrarToast = (mensaje, tipo = 'error') => {
     setToast({ mensaje, tipo });
     setTimeout(() => setToast(null), 4000);
+  };
+
+  const exportarCSV = async () => {
+    const resultado = await window.api.exportar.productosCSV();
+    if (resultado.success) {
+      mostrarToast('Productos exportados correctamente.', 'ok');
+    } else if (resultado.error) {
+      mostrarToast(resultado.error);
+    }
   };
 
   const cargarProductos = async () => {
@@ -94,6 +111,7 @@ function Productos() {
       costo: p.costo ?? '',
       stock: p.stock,
       stock_minimo: p.stock_minimo,
+      fecha_vencimiento: p.fecha_vencimiento || '',
     });
     setEditando(true);
     setModalAbierto(true);
@@ -121,6 +139,7 @@ function Productos() {
       costo: form.costo ? parseFloat(form.costo) : null,
       stock: form.stock ? parseFloat(form.stock) : 0,
       stock_minimo: form.stock_minimo ? parseFloat(form.stock_minimo) : 0,
+      fecha_vencimiento: form.fecha_vencimiento || null,
     };
 
     const resultado = editando
@@ -169,14 +188,22 @@ function Productos() {
     cargarProductos();
   };
 
+  const fechaLimitePorVencer = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().slice(0, 10);
+  })();
+
   const productosFiltrados = productos.filter((p) => {
     if (soloStockBajo && p.stock > p.stock_minimo) return false;
+    if (soloPorVencer && (!p.fecha_vencimiento || p.fecha_vencimiento > fechaLimitePorVencer)) return false;
     if (!busqueda.trim()) return true;
     const q = busqueda.trim().toLowerCase();
     return p.nombre.toLowerCase().includes(q) || (p.codigo_barras && p.codigo_barras.includes(q));
   });
 
   const cantidadStockBajo = productos.filter((p) => p.stock <= p.stock_minimo).length;
+  const cantidadPorVencer = productos.filter((p) => p.fecha_vencimiento && p.fecha_vencimiento <= fechaLimitePorVencer).length;
   const cantidadEnCategoria = categoriaAjuste
     ? productos.filter((p) => p.categoria === categoriaAjuste).length
     : productos.length;
@@ -193,23 +220,20 @@ function Productos() {
 
   return (
     <div className="prod-root">
-      <div className="prod-header">
-        <div>
-          <h1 className="prod-title">Productos</h1>
-          <span className="prod-subtitle">
-            {productos.length} producto{productos.length !== 1 ? 's' : ''}
-            {cantidadStockBajo > 0 && (
-              <span className="prod-subtitle-danger"> · {cantidadStockBajo} con stock bajo</span>
-            )}
-          </span>
-        </div>
-        <button className="prod-btn-primary prod-btn-nuevo" onClick={abrirNuevo}>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-          Nuevo producto
-        </button>
-      </div>
+      <div className="prod-header-actions">
+  <button className="prod-btn-exportar" onClick={exportarCSV}>
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 4v11" /><path d="M7 10l5 5 5-5" /><path d="M5 20h14" />
+    </svg>
+    Exportar CSV
+  </button>
+  <button className="prod-btn-primary prod-btn-nuevo" onClick={abrirNuevo}>
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+    Nuevo producto
+  </button>
+</div>
 
       <div className="prod-ajuste-box">
         <div className="prod-ajuste-label">
@@ -241,6 +265,15 @@ function Productos() {
           <span className="prod-filtro-dot" />
           Solo stock bajo
         </button>
+        {cantidadPorVencer > 0 && (
+          <button
+            className={`prod-btn-filtro prod-btn-filtro-vencer ${soloPorVencer ? 'active' : ''}`}
+            onClick={() => setSoloPorVencer(!soloPorVencer)}
+          >
+            <span className="prod-filtro-dot-vencer" />
+            Por vencer ({cantidadPorVencer})
+          </button>
+        )}
       </div>
 
       <div className="prod-table-wrap">
@@ -254,6 +287,7 @@ function Productos() {
               <th className="right">Costo</th>
               <th className="right">Stock</th>
               <th className="right">Mín.</th>
+              <th>Vence</th>
               <th></th>
             </tr>
           </thead>
@@ -283,6 +317,9 @@ function Productos() {
                 <td className="right prod-cost">
                   {formatearNumero(p.stock_minimo)}
                   {p.unidad === 'kg' && ' kg'}
+                </td>
+                <td className={p.fecha_vencimiento && p.fecha_vencimiento <= fechaLimitePorVencer ? 'prod-vence-pronto' : 'prod-cost'}>
+                  {formatearFecha(p.fecha_vencimiento)}
                 </td>
                 <td className="prod-actions">
                   <button onClick={() => abrirEditar(p)} className="prod-icon-btn" aria-label="Editar">
@@ -361,6 +398,11 @@ function Productos() {
             <label className="prod-field">
               <span>Stock mínimo{form.unidad === 'kg' ? ' (kg)' : ''}</span>
               <input name="stock_minimo" type="number" step={form.unidad === 'kg' ? '0.1' : '1'} value={form.stock_minimo} onChange={handleChange} />
+            </label>
+
+            <label className="prod-field prod-field-full">
+              <span>Fecha de vencimiento (opcional)</span>
+              <input name="fecha_vencimiento" type="date" value={form.fecha_vencimiento} onChange={handleChange} />
             </label>
           </div>
 

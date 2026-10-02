@@ -842,3 +842,34 @@
   width: 100%;
   margin-top: 18px;
 }
+
+.pv-transfer-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.pv-transfer-label {
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.pv-transfer-alias {
+  font-size: 28px;
+  font-weight: 700;
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+.pv-transfer-hint {
+  font-size: 14px;
+  color: var(--muted);
+  margin-top: 10px;
+}
+
+.pv-transfer-total {
+  font-size: 32px;
+  font-weight: 700;
+}

@@ -8,10 +8,6 @@ function formatearPrecio(n) {
   return '$ ' + Math.round(n).toLocaleString('es-AR');
 }
 
-function formatearNumero(n) {
-  return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
-}
-
 function Proveedores() {
   const [proveedores, setProveedores] = useState([]);
   const [productos, setProductos] = useState([]);
@@ -25,8 +21,10 @@ function Proveedores() {
   const [cantidad, setCantidad] = useState('');
   const [costoUnitario, setCostoUnitario] = useState('');
   const [actualizarCosto, setActualizarCosto] = useState(true);
+  const [fechaVencimiento, setFechaVencimiento] = useState('');
 
   const [confirmEliminarProv, setConfirmEliminarProv] = useState(null);
+  const [confirmImportar, setConfirmImportar] = useState(false);
   const [toast, setToast] = useState(null);
 
   const mostrarToast = (mensaje, tipo = 'error') => {
@@ -89,7 +87,12 @@ function Proveedores() {
 
     const resultado = await window.api.compras.registrar({
       proveedor_id: proveedorId || null,
-      items: [{ producto_id: parseInt(productoId, 10), cantidad: cant, costo_unitario: costo }],
+      items: [{
+        producto_id: parseInt(productoId, 10),
+        cantidad: cant,
+        costo_unitario: costo,
+        fecha_vencimiento: fechaVencimiento || null,
+      }],
       actualizarCosto,
     });
 
@@ -101,6 +104,7 @@ function Proveedores() {
     setProductoId('');
     setCantidad('');
     setCostoUnitario('');
+    setFechaVencimiento('');
     cargarTodo();
     mostrarToast('Entrega registrada correctamente.', 'ok');
   };
@@ -185,6 +189,11 @@ function Proveedores() {
               </label>
             </div>
 
+            <label className="prov-field prov-field-vencimiento">
+              <span>Vencimiento (opcional)</span>
+              <input type="date" value={fechaVencimiento} onChange={(e) => setFechaVencimiento(e.target.value)} />
+            </label>
+
             <div className="prov-entrega-footer">
               <button
                 type="button"
@@ -246,6 +255,14 @@ function Proveedores() {
         mensaje={confirmEliminarProv ? `¿Eliminar a "${confirmEliminarProv.nombre}"?` : ''}
         onConfirmar={confirmarEliminarProveedor}
         onCancelar={() => setConfirmEliminarProv(null)}
+      />
+
+      <ConfirmDialog
+        abierto={confirmImportar}
+        titulo="Importar backup"
+        mensaje="Esto va a REEMPLAZAR todos los datos actuales por los del backup que elijas. Esta acción no se puede deshacer."
+        onConfirmar={() => setConfirmImportar(false)}
+        onCancelar={() => setConfirmImportar(false)}
       />
 
       <Toast mensaje={toast?.mensaje} tipo={toast?.tipo} onCerrar={() => setToast(null)} />

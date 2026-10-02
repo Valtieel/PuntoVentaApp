@@ -146,7 +146,7 @@
   color: var(--on-accent);
 }
 
-/* --- Toolbar (buscador + filtro) --- */
+/* --- Toolbar (buscador + filtros) --- */
 
 .prod-toolbar {
   display: flex;
@@ -212,6 +212,19 @@
   height: 10px;
   border-radius: 5px;
   background: var(--danger);
+}
+
+.prod-btn-filtro-vencer.active {
+  border-color: #e0a106;
+  background: #fdecc8;
+  color: #8a5a08;
+}
+
+.prod-filtro-dot-vencer {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  background: #e0a106;
 }
 
 /* --- Tabla --- */
@@ -284,6 +297,11 @@
 
 .prod-cost {
   color: var(--muted);
+}
+
+.prod-vence-pronto {
+  color: #8a5a08;
+  font-weight: 600;
 }
 
 .prod-unidad-suffix {
@@ -425,4 +443,30 @@
 
 .prod-btn-eliminar-modal:hover {
   background: var(--danger-soft);
+}
+
+.prod-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.prod-btn-exportar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.prod-btn-exportar:hover {
+  background: var(--surface2);
 }
