@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { Fragment, useState, useEffect } from 'react';
 import Toast from './Toast';
 import './Historial.css';
 
@@ -169,8 +169,8 @@ function Historial() {
                 const { fecha, hora } = formatearFechaHora(v.fecha);
                 const abierta = expandida === v.id;
                 return (
-                  <>
-                    <tr key={v.id} className={`hist-row ${abierta ? 'open' : ''}`} onClick={() => toggleExpandir(v)}>
+                  <Fragment key={v.id}>
+                    <tr className={`hist-row ${abierta ? 'open' : ''}`} onClick={() => toggleExpandir(v)}>
                       <td className="hist-num">#{String(v.id).padStart(6, '0')}</td>
                       <td>{fecha}</td>
                       <td className="hist-mono">{hora}</td>
@@ -210,7 +210,7 @@ function Historial() {
                         </td>
                       </tr>
                     )}
-                  </>
+                  </Fragment>
                 );
               })}
             </tbody>

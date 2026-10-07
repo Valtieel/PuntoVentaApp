@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import SetupInicial from './components/SetupInicial';
 import Login from './components/Login';
+import AperturaCaja from './components/AperturaCaja';
 import Sidebar from './components/Sidebar';
 import PuntoDeVenta from './components/PuntoDeVenta';
+import Caja from './components/Caja';
 import Stock from './components/Stock';
 import Productos from './components/Productos';
 import Proveedores from './components/Proveedores';
@@ -13,13 +15,16 @@ import './App.css';
 
 const ATAJOS = {
   F1: 'venta',
-  F3: 'stock',
-  F4: 'productos',
-  F5: 'proveedores',
-  F6: 'reportes',
-  F7: 'historial',
-  F8: 'config',
+  F3: 'caja',
+  F4: 'stock',
+  F5: 'productos',
+  F6: 'proveedores',
+  F7: 'reportes',
+  F8: 'historial',
+  F9: 'config',
 };
+
+const PANTALLAS_PARA_TODOS = ['venta', 'caja', 'stock'];
 
 function App() {
   const [cargandoInicio, setCargandoInicio] = useState(true);
@@ -27,11 +32,21 @@ function App() {
   const [usuario, setUsuario] = useState(null);
   const [pantalla, setPantalla] = useState('venta');
   const [sesionDesde, setSesionDesde] = useState(null);
+  // undefined = cargando, null = no hay caja abierta, objeto = caja abierta
+  const [caja, setCaja] = useState(undefined);
 
   useEffect(() => {
     window.api.usuarios.hay().then((hay) => {
       setNecesitaSetup(!hay);
       setCargandoInicio(false);
+    });
+  }, []);
+
+  const recargarCaja = useCallback(() => {
+    return window.api.caja.actual().then((c) => {
+      setCaja(c);
+      // Al abrir una caja nueva volvemos al punto de venta
+      if (!c) setPantalla('venta');
     });
   }, []);
 
@@ -42,11 +57,13 @@ function App() {
   const handleLogin = (u) => {
     setUsuario(u);
     setSesionDesde(new Date());
+    recargarCaja();
   };
 
   const cerrarSesion = () => {
     setUsuario(null);
     setSesionDesde(null);
+    setCaja(undefined);
     setPantalla('venta');
   };
 
@@ -58,7 +75,7 @@ function App() {
     const handleKey = (e) => {
       const destino = ATAJOS[e.key];
       if (!destino) return;
-      if (destino !== 'venta' && destino !== 'stock' && !esDueño) return;
+      if (!PANTALLAS_PARA_TODOS.includes(destino) && !esDueño) return;
       e.preventDefault();
       setPantalla(destino);
     };
@@ -79,6 +96,23 @@ function App() {
     return <Login onLogin={handleLogin} />;
   }
 
+  // Esperando saber si hay caja abierta
+  if (caja === undefined) {
+    return null;
+  }
+
+  // Sin caja abierta, o quedó una de un día anterior sin cerrar
+  if (!caja || caja.de_dia_anterior) {
+    return (
+      <AperturaCaja
+        usuario={usuario}
+        cajaPrevia={caja || null}
+        onListo={recargarCaja}
+        onCambiarUsuario={cerrarSesion}
+      />
+    );
+  }
+
   return (
     <div className="app-root">
       <Sidebar
@@ -88,9 +122,13 @@ function App() {
         esDueño={esDueño}
         onCerrarSesion={cerrarSesion}
         sesionDesde={sesionDesde}
+        caja={caja}
       />
       <div className="app-content">
         {pantalla === 'venta' && <PuntoDeVenta usuario={usuario} />}
+        {pantalla === 'caja' && (
+          <Caja usuario={usuario} esDueño={esDueño} onCajaCambiada={recargarCaja} />
+        )}
         {pantalla === 'stock' && <Stock />}
         {pantalla === 'productos' && esDueño && <Productos />}
         {pantalla === 'proveedores' && esDueño && <Proveedores />}

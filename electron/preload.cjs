@@ -32,6 +32,16 @@ contextBridge.exposeInMainWorld('api', {
     listar: (rango) => ipcRenderer.invoke('ventas:listar', rango),
     detalle: (ventaId) => ipcRenderer.invoke('ventas:detalle', ventaId),
   },
+  caja: {
+    actual: () => ipcRenderer.invoke('caja:actual'),
+    ultimoCierre: () => ipcRenderer.invoke('caja:ultimoCierre'),
+    abrir: (data) => ipcRenderer.invoke('caja:abrir', data),
+    resumen: (params) => ipcRenderer.invoke('caja:resumen', params),
+    movimiento: (data) => ipcRenderer.invoke('caja:movimiento', data),
+    movimientos: (cajaId) => ipcRenderer.invoke('caja:movimientos', cajaId),
+    cerrar: (data) => ipcRenderer.invoke('caja:cerrar', data),
+    cierres: (params) => ipcRenderer.invoke('caja:cierres', params),
+  },
   reportes: {
     resumen: (rango) => ipcRenderer.invoke('reportes:resumen', rango),
     masVendidos: (params) => ipcRenderer.invoke('reportes:masVendidos', params),

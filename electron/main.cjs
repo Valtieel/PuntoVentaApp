@@ -126,6 +126,16 @@ ipcMain.handle('ventas:crear', envolver((e, data) => db.crearVenta(data)));
 ipcMain.handle('ventas:listar', (e, rango) => db.listarVentas(rango));
 ipcMain.handle('ventas:detalle', (e, ventaId) => db.detalleVenta(ventaId));
 
+// --- CAJA ---
+ipcMain.handle('caja:actual', () => db.cajaActual());
+ipcMain.handle('caja:ultimoCierre', () => db.ultimoCierre());
+ipcMain.handle('caja:abrir', envolver((e, data) => db.abrirCaja(data)));
+ipcMain.handle('caja:resumen', envolver((e, params) => db.resumenCaja(params || {})));
+ipcMain.handle('caja:movimiento', envolver((e, data) => db.registrarMovimientoCaja(data)));
+ipcMain.handle('caja:movimientos', (e, cajaId) => db.listarMovimientosCaja(cajaId));
+ipcMain.handle('caja:cerrar', envolver((e, data) => db.cerrarCaja(data)));
+ipcMain.handle('caja:cierres', (e, params) => db.listarCierres(params || {}));
+
 // --- REPORTES ---
 ipcMain.handle('reportes:resumen', (e, rango) => db.resumenVentas(rango));
 ipcMain.handle('reportes:masVendidos', (e, params) => db.productosMasVendidos(params));
@@ -178,7 +188,7 @@ ipcMain.handle('export:ventasCSV', async (e, rango) => {
       filters: [{ name: 'CSV', extensions: ['csv'] }],
     });
     if (canceled || !filePath) return { success: false };
-    fs.writeFileSync(filePath, '\uFEFF' + csv, 'utf8');
+    fs.writeFileSync(filePath, '\uFEFF' + csv, 'utf8'); // BOM para que Excel lea bien los acentos
     return { success: true };
   } catch (err) {
     return { success: false, error: err.message };

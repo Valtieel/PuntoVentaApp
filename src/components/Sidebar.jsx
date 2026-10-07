@@ -3,12 +3,13 @@ import './Sidebar.css';
 
 const NAV = [
   { id: 'venta', label: 'Punto de Venta', icon: 'pos', atajo: 'F1' },
-  { id: 'stock', label: 'Stock', icon: 'stock', atajo: 'F3' },
-  { id: 'productos', label: 'Productos', icon: 'prod', atajo: 'F4' },
-  { id: 'proveedores', label: 'Proveedores', icon: 'prov', atajo: 'F5' },
-  { id: 'reportes', label: 'Reportes', icon: 'rep', atajo: 'F6' },
-  { id: 'historial', label: 'Historial', icon: 'hist', atajo: 'F7' },
-  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F8' },
+  { id: 'caja', label: 'Caja', icon: 'caja', atajo: 'F3' },
+  { id: 'stock', label: 'Stock', icon: 'stock', atajo: 'F4' },
+  { id: 'productos', label: 'Productos', icon: 'prod', atajo: 'F5' },
+  { id: 'proveedores', label: 'Proveedores', icon: 'prov', atajo: 'F6' },
+  { id: 'reportes', label: 'Reportes', icon: 'rep', atajo: 'F7' },
+  { id: 'historial', label: 'Historial', icon: 'hist', atajo: 'F8' },
+  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F9' },
 ];
 
 function inicioDeHoy() {
@@ -41,6 +42,14 @@ function Icono({ tipo }) {
         <path d="M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6" />
         <circle cx="9" cy="19" r="1.5" />
         <circle cx="17" cy="19" r="1.5" />
+      </svg>
+    );
+  if (tipo === 'caja')
+    return (
+      <svg {...props}>
+        <rect x="2.5" y="6" width="19" height="12" rx="2" />
+        <circle cx="12" cy="12" r="2.6" />
+        <path d="M6 9.5v.01M18 14.5v.01" />
       </svg>
     );
   if (tipo === 'stock')
@@ -94,7 +103,7 @@ function Icono({ tipo }) {
   );
 }
 
-function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerrarSesion, sesionDesde }) {
+function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerrarSesion, sesionDesde, caja }) {
   const [modoOscuro, setModoOscuro] = useState(false);
   const [turno, setTurno] = useState({ cantidad: 0, total: 0 });
   const [nombreNegocio, setNombreNegocio] = useState('');
@@ -126,7 +135,11 @@ function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerra
     document.documentElement.setAttribute('data-theme', !modoOscuro ? 'dark' : 'light');
   };
 
-  const secciones = NAV.filter((s) => s.id === 'venta' || s.id === 'stock' || esDueño);
+  const secciones = NAV.filter(
+    (s) => s.id === 'venta' || s.id === 'caja' || s.id === 'stock' || esDueño
+  );
+
+  const desdeCaja = caja && caja.fecha_apertura ? new Date(caja.fecha_apertura) : sesionDesde;
 
   return (
     <nav className="sb-root">
@@ -167,7 +180,7 @@ function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerra
           <div className="sb-turno-top">
             <span className="sb-turno-dot" />
             <span className="sb-turno-status">Caja abierta</span>
-            {sesionDesde && <span className="sb-turno-desde">desde {formatearHora(sesionDesde)}</span>}
+            {desdeCaja && <span className="sb-turno-desde">desde {formatearHora(desdeCaja)}</span>}
           </div>
           <div className="sb-turno-stats">
             <div className="sb-turno-stat">
@@ -175,7 +188,7 @@ function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerra
               <span className="sb-turno-stat-value">{turno.cantidad}</span>
             </div>
             <div className="sb-turno-stat">
-              <span className="sb-turno-stat-label">Total hoy</span>
+              <span className="sb-turno-stat-label">Vendido hoy</span>
               <span className="sb-turno-stat-value">{formatearPrecio(turno.total)}</span>
             </div>
           </div>

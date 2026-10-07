@@ -19,10 +19,12 @@ async function init() {
     crearTablaUsuarios();
     crearTablasCompras();
     crearTablaConfig();
+    crearTablasCaja();
     migrarVentasUsuarioId();
     migrarProductosCategoria();
     migrarProductosUnidad();
     migrarProductosVencimiento();
+    save();
   } else {
     db = new SQL.Database();
     crearTablas();
@@ -31,6 +33,7 @@ async function init() {
     crearTablaUsuarios();
     crearTablasCompras();
     crearTablaConfig();
+    crearTablasCaja();
     save();
   }
 }
@@ -135,6 +138,40 @@ function crearTablaConfig() {
     CREATE TABLE IF NOT EXISTS config (
       clave TEXT PRIMARY KEY,
       valor TEXT
+    );
+  `);
+}
+
+function crearTablasCaja() {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS cajas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      fecha_apertura TEXT NOT NULL,
+      usuario_apertura_id INTEGER,
+      monto_inicial REAL NOT NULL DEFAULT 0,
+      fecha_cierre TEXT,
+      usuario_cierre_id INTEGER,
+      ventas_efectivo REAL,
+      ventas_transferencia REAL,
+      total_entradas REAL,
+      total_salidas REAL,
+      efectivo_esperado REAL,
+      efectivo_contado REAL,
+      diferencia REAL,
+      estado TEXT NOT NULL DEFAULT 'abierta',
+      notas TEXT
+    );
+  `);
+  db.run(`
+    CREATE TABLE IF NOT EXISTS caja_movimientos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      caja_id INTEGER NOT NULL,
+      tipo TEXT NOT NULL,
+      monto REAL NOT NULL,
+      motivo TEXT NOT NULL,
+      usuario_id INTEGER,
+      fecha TEXT NOT NULL,
+      FOREIGN KEY (caja_id) REFERENCES cajas(id)
     );
   `);
 }
@@ -407,6 +444,8 @@ function productosStockBajo() {
 function crearVenta({ items, metodo_pago, usuario_id }) {
   if (!items || items.length === 0) throw new Error('La venta no tiene productos');
 
+  if (!cajaActual()) throw new Error('Tenés que abrir la caja antes de vender');
+
   const productosInfo = {};
   for (const item of items) {
     const stmt = db.prepare('SELECT stock, nombre, costo FROM productos WHERE id = ?');
@@ -477,6 +516,210 @@ function detalleVenta(venta_id) {
     WHERE vi.venta_id = ?
   `);
   stmt.bind([venta_id]);
+  const resultados = [];
+  while (stmt.step()) resultados.push(stmt.getAsObject());
+  stmt.free();
+  return resultados;
+}
+
+// ============ CAJA (apertura, movimientos, cierre) ============
+
+// Nota: en ventas, metodo_pago 'qr' = transferencia; cualquier otro valor se toma como efectivo.
+
+function redondear(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function fechaLocalStr(fecha) {
+  const d = new Date(fecha);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${d.getFullYear()}-${mm}-${dd}`;
+}
+
+function cajaActual() {
+  const stmt = db.prepare(`
+    SELECT c.*, u.nombre as usuario_apertura_nombre
+    FROM cajas c
+    LEFT JOIN usuarios u ON u.id = c.usuario_apertura_id
+    WHERE c.estado = 'abierta'
+    ORDER BY c.id DESC
+    LIMIT 1
+  `);
+  let caja = null;
+  if (stmt.step()) caja = stmt.getAsObject();
+  stmt.free();
+  if (!caja) return null;
+  caja.de_dia_anterior = fechaLocalStr(caja.fecha_apertura) !== fechaLocalStr(new Date());
+  return caja;
+}
+
+function ultimoCierre() {
+  const stmt = db.prepare(`
+    SELECT * FROM cajas WHERE estado = 'cerrada' ORDER BY id DESC LIMIT 1
+  `);
+  let caja = null;
+  if (stmt.step()) caja = stmt.getAsObject();
+  stmt.free();
+  return caja;
+}
+
+function abrirCaja({ montoInicial, usuarioId } = {}) {
+  if (cajaActual()) throw new Error('Ya hay una caja abierta');
+  const monto = Number(montoInicial);
+  if (Number.isNaN(monto) || monto < 0) throw new Error('El monto inicial no es válido');
+
+  const fecha = new Date().toISOString();
+  db.run(
+    "INSERT INTO cajas (fecha_apertura, usuario_apertura_id, monto_inicial, estado) VALUES (?, ?, ?, 'abierta')",
+    [fecha, usuarioId || null, redondear(monto)]
+  );
+  save();
+  return { success: true, caja: cajaActual() };
+}
+
+function calcularTotalesCaja(caja) {
+  const hasta = caja.fecha_cierre || new Date().toISOString();
+
+  const stmtVentas = db.prepare(`
+    SELECT
+      COALESCE(SUM(CASE WHEN metodo_pago = 'qr' THEN 0 ELSE total END), 0) as efectivo,
+      COALESCE(SUM(CASE WHEN metodo_pago = 'qr' THEN total ELSE 0 END), 0) as transferencia,
+      COUNT(*) as cantidad
+    FROM ventas
+    WHERE fecha >= ? AND fecha <= ?
+  `);
+  stmtVentas.bind([caja.fecha_apertura, hasta]);
+  stmtVentas.step();
+  const v = stmtVentas.getAsObject();
+  stmtVentas.free();
+
+  const stmtMov = db.prepare(`
+    SELECT tipo, COALESCE(SUM(monto), 0) as total
+    FROM caja_movimientos
+    WHERE caja_id = ?
+    GROUP BY tipo
+  `);
+  stmtMov.bind([caja.id]);
+  let entradas = 0;
+  let salidas = 0;
+  while (stmtMov.step()) {
+    const row = stmtMov.getAsObject();
+    if (row.tipo === 'entrada') entradas = row.total;
+    if (row.tipo === 'salida') salidas = row.total;
+  }
+  stmtMov.free();
+
+  const ventasEfectivo = redondear(v.efectivo);
+  const ventasTransferencia = redondear(v.transferencia);
+  const esperado = redondear(caja.monto_inicial + ventasEfectivo + entradas - salidas);
+
+  return {
+    ventasEfectivo,
+    ventasTransferencia,
+    cantidadVentas: v.cantidad,
+    entradas: redondear(entradas),
+    salidas: redondear(salidas),
+    esperado,
+  };
+}
+
+function listarMovimientosCaja(cajaId) {
+  const stmt = db.prepare(`
+    SELECT m.*, u.nombre as usuario_nombre
+    FROM caja_movimientos m
+    LEFT JOIN usuarios u ON u.id = m.usuario_id
+    WHERE m.caja_id = ?
+    ORDER BY m.fecha DESC
+  `);
+  stmt.bind([cajaId]);
+  const resultados = [];
+  while (stmt.step()) resultados.push(stmt.getAsObject());
+  stmt.free();
+  return resultados;
+}
+
+// ocultarTotales = true -> cierre "ciego": no devuelve ventas ni efectivo esperado
+function resumenCaja({ ocultarTotales = false } = {}) {
+  const caja = cajaActual();
+  if (!caja) return null;
+
+  const movimientos = listarMovimientosCaja(caja.id);
+
+  if (ocultarTotales) {
+    return { caja, movimientos, totales: null };
+  }
+  return { caja, movimientos, totales: calcularTotalesCaja(caja) };
+}
+
+function registrarMovimientoCaja({ tipo, monto, motivo, usuarioId } = {}) {
+  const caja = cajaActual();
+  if (!caja) throw new Error('No hay una caja abierta');
+  if (tipo !== 'entrada' && tipo !== 'salida') throw new Error('Tipo de movimiento inválido');
+
+  const importe = Number(monto);
+  if (Number.isNaN(importe) || importe <= 0) throw new Error('El monto debe ser mayor a 0');
+  if (!motivo || !motivo.trim()) throw new Error('El motivo es obligatorio');
+
+  db.run(
+    'INSERT INTO caja_movimientos (caja_id, tipo, monto, motivo, usuario_id, fecha) VALUES (?, ?, ?, ?, ?, ?)',
+    [caja.id, tipo, redondear(importe), motivo.trim(), usuarioId || null, new Date().toISOString()]
+  );
+  save();
+  return { success: true };
+}
+
+function cerrarCaja({ efectivoContado, usuarioId, notas } = {}) {
+  const caja = cajaActual();
+  if (!caja) throw new Error('No hay una caja abierta para cerrar');
+
+  const contado = Number(efectivoContado);
+  if (Number.isNaN(contado) || contado < 0) throw new Error('El efectivo contado no es válido');
+
+  const totales = calcularTotalesCaja(caja);
+  const contadoRedondeado = redondear(contado);
+  const diferencia = redondear(contadoRedondeado - totales.esperado);
+  const fechaCierre = new Date().toISOString();
+
+  db.run(
+    `UPDATE cajas SET
+       fecha_cierre = ?, usuario_cierre_id = ?,
+       ventas_efectivo = ?, ventas_transferencia = ?, total_entradas = ?, total_salidas = ?,
+       efectivo_esperado = ?, efectivo_contado = ?, diferencia = ?,
+       estado = 'cerrada', notas = ?
+     WHERE id = ?`,
+    [
+      fechaCierre, usuarioId || null,
+      totales.ventasEfectivo, totales.ventasTransferencia, totales.entradas, totales.salidas,
+      totales.esperado, contadoRedondeado, diferencia,
+      notas && notas.trim() ? notas.trim() : null,
+      caja.id,
+    ]
+  );
+  save();
+
+  return {
+    success: true,
+    cajaId: caja.id,
+    esperado: totales.esperado,
+    contado: contadoRedondeado,
+    diferencia,
+  };
+}
+
+function listarCierres({ limite = 60 } = {}) {
+  const stmt = db.prepare(`
+    SELECT c.*,
+           ua.nombre as usuario_apertura_nombre,
+           uc.nombre as usuario_cierre_nombre
+    FROM cajas c
+    LEFT JOIN usuarios ua ON ua.id = c.usuario_apertura_id
+    LEFT JOIN usuarios uc ON uc.id = c.usuario_cierre_id
+    WHERE c.estado = 'cerrada'
+    ORDER BY c.id DESC
+    LIMIT ?
+  `);
+  stmt.bind([limite]);
   const resultados = [];
   while (stmt.step()) resultados.push(stmt.getAsObject());
   stmt.free();
@@ -768,6 +1011,7 @@ module.exports = {
   actualizarPreciosPorPorcentaje, productosPorVencer,
   ajustarStock, productosStockBajo,
   crearVenta, listarVentas, detalleVenta,
+  cajaActual, ultimoCierre, abrirCaja, resumenCaja, registrarMovimientoCaja, listarMovimientosCaja, cerrarCaja, listarCierres,
   resumenVentas, productosMasVendidos, ventasPorDia, compararPeriodos,
   listarProveedores, crearProveedor, eliminarProveedor,
   registrarCompra, listarCompras, detalleCompra,
