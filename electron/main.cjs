@@ -3,15 +3,61 @@ const fs = require('fs');
 const path = require('path');
 const db = require('./db/database.cjs');
 
-app.setAppUserModelId('com.mercantilplus.pos');
+const APP_ID = app.isPackaged ? 'com.mercantilplus.app' : 'com.mercantilplus.app.dev';
+app.setAppUserModelId(APP_ID);
 
 let mainWindow;
 
+// ============ REGISTRO DE ERRORES ============
+// Se guarda en la carpeta de datos de la app (en Windows: %APPDATA%\Mercantil+\errores.log).
+// Si algo falla en la PC de un cliente, te manda este archivo.
+
+const LOG_PATH = path.join(app.getPath('userData'), 'errores.log');
+const LOG_MAX_BYTES = 1024 * 1024; // 1 MB
+
+function registrarError(origen, err) {
+  try {
+    if (fs.existsSync(LOG_PATH) && fs.statSync(LOG_PATH).size > LOG_MAX_BYTES) {
+      fs.renameSync(LOG_PATH, LOG_PATH.replace('errores.log', 'errores.anterior.log'));
+    }
+    const detalle = err && err.stack ? err.stack : String(err);
+    const encabezado = `[${new Date().toISOString()}] v${app.getVersion()} · ${origen}`;
+    fs.appendFileSync(LOG_PATH, `${encabezado}\n${detalle}\n\n`);
+  } catch (e) {
+    // El registro nunca debe romper la app
+  }
+}
+
+process.on('uncaughtException', (err) => registrarError('uncaughtException', err));
+process.on('unhandledRejection', (err) => registrarError('unhandledRejection', err));
+
+// ============ VENTANA ============
+
+// Windows necesita el ícono como un archivo real. Dentro del instalador (app.asar)
+// no puede leerlo, así que en la versión instalada lo copiamos a la carpeta de datos.
+function rutaIcono() {
+  try {
+    const origen = path.join(__dirname, 'icon.ico');
+    if (!fs.existsSync(origen)) return undefined;
+    if (!app.isPackaged) return origen;
+
+    const destino = path.join(app.getPath('userData'), 'icon.ico');
+    fs.writeFileSync(destino, fs.readFileSync(origen));
+    return destino;
+  } catch (err) {
+    registrarError('icono', err);
+    return undefined;
+  }
+}
+
 function createWindow() {
+  const icono = rutaIcono();
+
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
     show: false,
+    icon: icono,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -19,9 +65,30 @@ function createWindow() {
     },
   });
 
+  // Le pedimos a Windows ese ícono para el botón de la barra de tareas
+  if (process.platform === 'win32' && icono) {
+    try {
+      mainWindow.setAppDetails({
+        appId: APP_ID,
+        appIconPath: icono,
+        appIconIndex: 0,
+      });
+    } catch (err) {
+      registrarError('setAppDetails', err);
+    }
+  }
+
   mainWindow.once('ready-to-show', () => {
     mainWindow.maximize();
     mainWindow.show();
+  });
+
+  mainWindow.webContents.on('render-process-gone', (e, detalles) => {
+    registrarError('render-process-gone', JSON.stringify(detalles));
+  });
+
+  mainWindow.webContents.on('did-fail-load', (e, codigo, descripcion, url) => {
+    registrarError('did-fail-load', `${codigo} ${descripcion} (${url})`);
   });
 
   if (process.env.NODE_ENV === 'development') {
@@ -31,7 +98,6 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 }
-
 function mostrarNotificacionesInicio() {
   const stockBajo = db.productosStockBajo();
   const porVencer = db.productosPorVencer({ dias: 3 });
@@ -56,7 +122,18 @@ function mostrarNotificacionesInicio() {
 }
 
 app.whenReady().then(async () => {
-  await db.init();
+  try {
+    await db.init();
+  } catch (err) {
+    registrarError('db.init', err);
+    dialog.showErrorBox(
+      'Mercantil+',
+      'No se pudo abrir la base de datos. Tus datos no se borraron.\n\nEnviá el archivo errores.log de la carpeta de datos de la app para poder ayudarte.'
+    );
+    app.quit();
+    return;
+  }
+
   createWindow();
 
   // Backup automático, en segundo plano, sin interrumpir el arranque
@@ -64,6 +141,7 @@ app.whenReady().then(async () => {
     db.backupAutomaticoSiCorresponde();
   } catch (err) {
     console.error('Error en backup automático:', err);
+    registrarError('backup automático', err);
   }
 
   // Notificaciones de escritorio al abrir, con un pequeño delay
@@ -72,6 +150,7 @@ app.whenReady().then(async () => {
       mostrarNotificacionesInicio();
     } catch (err) {
       console.error('Error mostrando notificaciones:', err);
+      registrarError('notificaciones', err);
     }
   }, 2000);
 

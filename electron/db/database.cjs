@@ -14,11 +14,15 @@ async function init() {
   if (fs.existsSync(DB_PATH)) {
     const fileBuffer = fs.readFileSync(DB_PATH);
     db = new SQL.Database(fileBuffer);
+
+    // Antes de tocar nada: si la app se actualizó, guardamos una copia de la base tal como estaba
+    crearTablaConfig();
+    respaldarSiCambioLaVersion();
+
     crearTablasVentas();
     crearTablaMovimientos();
     crearTablaUsuarios();
     crearTablasCompras();
-    crearTablaConfig();
     crearTablasCaja();
     crearTablasClientes();
     migrarVentasUsuarioId();
@@ -28,6 +32,7 @@ async function init() {
     migrarVentasCliente();
     migrarCajasFiado();
     save();
+    guardarConfig('version_app', app.getVersion());
   } else {
     db = new SQL.Database();
     crearTablas();
@@ -41,6 +46,35 @@ async function init() {
     migrarVentasCliente();
     migrarCajasFiado();
     save();
+    guardarConfig('version_app', app.getVersion());
+  }
+}
+
+// Si cambió la versión de la app desde la última vez, copia la base ANTES de migrarla.
+// En este punto el archivo en disco todavía es el viejo (los cambios están solo en memoria).
+function respaldarSiCambioLaVersion() {
+  const versionActual = app.getVersion();
+  const versionGuardada = obtenerConfig('version_app');
+  if (versionGuardada === versionActual) return;
+
+  try {
+    if (!fs.existsSync(BACKUPS_DIR)) fs.mkdirSync(BACKUPS_DIR, { recursive: true });
+
+    const sello = new Date().toISOString().replace(/[:.]/g, '-');
+    const nombre = `pre-actualizacion-${versionGuardada || 'anterior'}-a-${versionActual}-${sello}.sqlite`;
+    fs.copyFileSync(DB_PATH, path.join(BACKUPS_DIR, nombre));
+
+    // Conservamos solo las últimas 5 copias de este tipo
+    const copias = fs
+      .readdirSync(BACKUPS_DIR)
+      .filter((f) => f.startsWith('pre-actualizacion-'))
+      .map((f) => ({ f, t: fs.statSync(path.join(BACKUPS_DIR, f)).mtimeMs }))
+      .sort((a, b) => a.t - b.t);
+    while (copias.length > 5) {
+      fs.unlinkSync(path.join(BACKUPS_DIR, copias.shift().f));
+    }
+  } catch (err) {
+    console.error('No se pudo crear la copia previa a la actualización:', err);
   }
 }
 

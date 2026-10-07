@@ -39,6 +39,13 @@ body {
   color: var(--text);
 }
 
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 .app-root {
   display: grid;
   grid-template-columns: 280px 1fr;
