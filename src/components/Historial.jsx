@@ -17,6 +17,18 @@ function formatearFechaHora(iso) {
   return { fecha, hora };
 }
 
+function etiquetaMetodo(m) {
+  if (m === 'qr') return 'Transferencia';
+  if (m === 'fiado') return 'Fiado';
+  return 'Efectivo';
+}
+
+function claseMetodo(m) {
+  if (m === 'qr') return 'qr';
+  if (m === 'fiado') return 'fiado';
+  return 'efectivo';
+}
+
 function inicioDeHoy() {
   const d = new Date();
   d.setHours(0, 0, 0, 0);
@@ -99,7 +111,8 @@ function Historial() {
     const q = busqueda.trim().toLowerCase();
     return (
       String(v.id).includes(q) ||
-      (v.usuario_nombre && v.usuario_nombre.toLowerCase().includes(q))
+      (v.usuario_nombre && v.usuario_nombre.toLowerCase().includes(q)) ||
+      (v.cliente_nombre && v.cliente_nombre.toLowerCase().includes(q))
     );
   });
 
@@ -142,7 +155,7 @@ function Historial() {
         </svg>
         <input
           className="hist-search"
-          placeholder="Buscar por número de venta o usuario"
+          placeholder="Buscar por número de venta, usuario o cliente"
           value={busqueda}
           onChange={(e) => setBusqueda(e.target.value)}
         />
@@ -176,9 +189,12 @@ function Historial() {
                       <td className="hist-mono">{hora}</td>
                       <td>{v.usuario_nombre || '—'}</td>
                       <td>
-                        <span className={`hist-metodo ${v.metodo_pago === 'qr' ? 'qr' : 'efectivo'}`}>
-                          {v.metodo_pago === 'qr' ? 'Transferencia' : 'Efectivo'}
+                        <span className={`hist-metodo ${claseMetodo(v.metodo_pago)}`}>
+                          {etiquetaMetodo(v.metodo_pago)}
                         </span>
+                        {v.metodo_pago === 'fiado' && v.cliente_nombre && (
+                          <span className="hist-cliente">{v.cliente_nombre}</span>
+                        )}
                       </td>
                       <td className="right hist-total">{formatearPrecio(v.total)}</td>
                       <td className="hist-chevron">

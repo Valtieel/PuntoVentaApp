@@ -873,3 +873,231 @@
   font-size: 32px;
   font-weight: 700;
 }
+
+/* Tres métodos de pago: Efectivo / Transferencia / Fiado */
+.pv-method-toggle {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+/* ---------- Fiado ---------- */
+
+.pv-fiado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.pv-fiado-top {
+  display: flex;
+  gap: 8px;
+}
+
+.pv-fiado-input {
+  flex: 1;
+  height: 46px;
+  padding: 0 14px;
+  border: 2px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  outline: none;
+}
+
+.pv-fiado-input:focus {
+  border-color: var(--accent);
+}
+
+.pv-fiado-btn-sec {
+  height: 46px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pv-fiado-btn-sec:hover {
+  background: var(--surface2);
+}
+
+.pv-fiado-btn-prim {
+  height: 46px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.pv-fiado-btn-prim:hover {
+  background: var(--accent-hover);
+}
+
+.pv-fiado-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.pv-fiado-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pv-fiado-item:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.pv-fiado-item-nombre {
+  font-weight: 600;
+}
+
+.pv-fiado-item-saldo {
+  font-size: 13px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.pv-fiado-item-saldo.debe {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.pv-fiado-vacio {
+  padding: 18px 6px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+.pv-fiado-nuevo {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pv-fiado-titulo {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.pv-fiado-nuevo-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.pv-fiado-sel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.pv-fiado-sel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+
+.pv-fiado-sel-id {
+  display: flex;
+  flex-direction: column;
+}
+
+.pv-fiado-sel-nombre {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.pv-fiado-sel-tel {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pv-fiado-filas {
+  display: flex;
+  flex-direction: column;
+}
+
+.pv-fiado-filas > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 9px 4px;
+  border-bottom: 1px solid var(--border);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.pv-fiado-filas > div:last-child {
+  border-bottom: none;
+}
+
+.pv-fiado-filas > div.total {
+  font-weight: 700;
+}
+
+.pv-fiado-filas > div.excede {
+  color: var(--danger);
+}
+
+.pv-fiado-aviso,
+.pv-fiado-error {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Pantalla de venta registrada a fiado */
+
+.pv-done-fiado {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: 4px;
+  padding: 12px 22px;
+  border-radius: 12px;
+  background: var(--surface2);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.pv-done-fiado-value {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+}

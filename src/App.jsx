@@ -5,6 +5,7 @@ import AperturaCaja from './components/AperturaCaja';
 import Sidebar from './components/Sidebar';
 import PuntoDeVenta from './components/PuntoDeVenta';
 import Caja from './components/Caja';
+import Clientes from './components/Clientes';
 import Stock from './components/Stock';
 import Productos from './components/Productos';
 import Proveedores from './components/Proveedores';
@@ -16,15 +17,16 @@ import './App.css';
 const ATAJOS = {
   F1: 'venta',
   F3: 'caja',
-  F4: 'stock',
-  F5: 'productos',
-  F6: 'proveedores',
-  F7: 'reportes',
-  F8: 'historial',
-  F9: 'config',
+  F4: 'clientes',
+  F5: 'stock',
+  F6: 'productos',
+  F7: 'proveedores',
+  F8: 'reportes',
+  F9: 'historial',
+  F10: 'config',
 };
 
-const PANTALLAS_PARA_TODOS = ['venta', 'caja', 'stock'];
+const PANTALLAS_PARA_TODOS = ['venta', 'caja', 'clientes', 'stock'];
 
 function App() {
   const [cargandoInicio, setCargandoInicio] = useState(true);
@@ -129,6 +131,7 @@ function App() {
         {pantalla === 'caja' && (
           <Caja usuario={usuario} esDueño={esDueño} onCajaCambiada={recargarCaja} />
         )}
+        {pantalla === 'clientes' && <Clientes usuario={usuario} />}
         {pantalla === 'stock' && <Stock />}
         {pantalla === 'productos' && esDueño && <Productos />}
         {pantalla === 'proveedores' && esDueño && <Proveedores />}

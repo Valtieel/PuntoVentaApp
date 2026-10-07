@@ -4,13 +4,16 @@ import './Sidebar.css';
 const NAV = [
   { id: 'venta', label: 'Punto de Venta', icon: 'pos', atajo: 'F1' },
   { id: 'caja', label: 'Caja', icon: 'caja', atajo: 'F3' },
-  { id: 'stock', label: 'Stock', icon: 'stock', atajo: 'F4' },
-  { id: 'productos', label: 'Productos', icon: 'prod', atajo: 'F5' },
-  { id: 'proveedores', label: 'Proveedores', icon: 'prov', atajo: 'F6' },
-  { id: 'reportes', label: 'Reportes', icon: 'rep', atajo: 'F7' },
-  { id: 'historial', label: 'Historial', icon: 'hist', atajo: 'F8' },
-  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F9' },
+  { id: 'clientes', label: 'Clientes', icon: 'cli', atajo: 'F4' },
+  { id: 'stock', label: 'Stock', icon: 'stock', atajo: 'F5' },
+  { id: 'productos', label: 'Productos', icon: 'prod', atajo: 'F6' },
+  { id: 'proveedores', label: 'Proveedores', icon: 'prov', atajo: 'F7' },
+  { id: 'reportes', label: 'Reportes', icon: 'rep', atajo: 'F8' },
+  { id: 'historial', label: 'Historial', icon: 'hist', atajo: 'F9' },
+  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F10' },
 ];
+
+const PANTALLAS_PARA_TODOS = ['venta', 'caja', 'clientes', 'stock'];
 
 function inicioDeHoy() {
   const d = new Date();
@@ -50,6 +53,15 @@ function Icono({ tipo }) {
         <rect x="2.5" y="6" width="19" height="12" rx="2" />
         <circle cx="12" cy="12" r="2.6" />
         <path d="M6 9.5v.01M18 14.5v.01" />
+      </svg>
+    );
+  if (tipo === 'cli')
+    return (
+      <svg {...props}>
+        <circle cx="9" cy="8" r="3.2" />
+        <path d="M3 19c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5" />
+        <path d="M16 5.2a3 3 0 0 1 0 5.6" />
+        <path d="M18 14c1.9.6 3 2.3 3 5" />
       </svg>
     );
   if (tipo === 'stock')
@@ -135,9 +147,7 @@ function Sidebar({ pantallaActiva, onCambiarPantalla, usuario, esDueño, onCerra
     document.documentElement.setAttribute('data-theme', !modoOscuro ? 'dark' : 'light');
   };
 
-  const secciones = NAV.filter(
-    (s) => s.id === 'venta' || s.id === 'caja' || s.id === 'stock' || esDueño
-  );
+  const secciones = NAV.filter((s) => PANTALLAS_PARA_TODOS.includes(s.id) || esDueño);
 
   const desdeCaja = caja && caja.fecha_apertura ? new Date(caja.fecha_apertura) : sesionDesde;
 

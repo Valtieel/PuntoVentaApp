@@ -10,6 +10,12 @@ function formatearNumero(n) {
   return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 3 });
 }
 
+function etiquetaMetodo(m) {
+  if (m === 'qr') return 'Transferencia / QR';
+  if (m === 'fiado') return 'Fiado';
+  return 'Efectivo';
+}
+
 function PuntoDeVenta({ usuario }) {
   const [productos, setProductos] = useState([]);
   const [query, setQuery] = useState('');
@@ -25,14 +31,28 @@ function PuntoDeVenta({ usuario }) {
   const [pesoModal, setPesoModal] = useState(null);
   const [pesoInput, setPesoInput] = useState('');
 
+  // Fiado
+  const [clientes, setClientes] = useState([]);
+  const [busquedaCliente, setBusquedaCliente] = useState('');
+  const [clienteSel, setClienteSel] = useState(null);
+  const [nuevoCliente, setNuevoCliente] = useState(null); // null | { nombre, telefono }
+  const [errorCliente, setErrorCliente] = useState('');
+
   const searchRef = useRef(null);
   const amountRef = useRef(null);
   const listRef = useRef(null);
   const pesoRef = useRef(null);
+  const clienteRef = useRef(null);
 
   const cargarProductos = async () => {
     const data = await window.api.productos.listar();
     setProductos(data);
+  };
+
+  const cargarClientes = async () => {
+    const data = await window.api.clientes.listar({});
+    setClientes(data);
+    return data;
   };
 
   useEffect(() => {
@@ -59,6 +79,8 @@ function PuntoDeVenta({ usuario }) {
           setQuery('');
         }
       } else if (e.key === 'Enter' && modalAbierto) {
+        // Los campos de búsqueda y alta de cliente manejan su propio Enter
+        if (e.target && e.target.dataset && e.target.dataset.noEnter) return;
         e.preventDefault();
         ventaConfirmada ? nuevaVenta() : confirmarVenta();
       }
@@ -156,6 +178,10 @@ function PuntoDeVenta({ usuario }) {
     setPaid('');
     setMetodoPago('efectivo');
     setVentaConfirmada(null);
+    setClienteSel(null);
+    setBusquedaCliente('');
+    setNuevoCliente(null);
+    setErrorCliente('');
     setModalAbierto(true);
     setTimeout(() => amountRef.current?.focus(), 30);
   };
@@ -166,8 +192,71 @@ function PuntoDeVenta({ usuario }) {
     searchRef.current?.focus();
   };
 
+  const elegirMetodo = (m) => {
+    setMetodoPago(m);
+    setErrorCliente('');
+    if (m === 'fiado') {
+      cargarClientes();
+      setTimeout(() => clienteRef.current?.focus(), 60);
+    } else if (m === 'efectivo') {
+      setTimeout(() => amountRef.current?.focus(), 30);
+    }
+  };
+
+  // ----- Fiado: elegir o crear cliente -----
+
+  const clientesFiltrados = clientes.filter((c) => {
+    if (!busquedaCliente.trim()) return true;
+    const q = busquedaCliente.trim().toLowerCase();
+    return c.nombre.toLowerCase().includes(q) || (c.telefono && c.telefono.toLowerCase().includes(q));
+  });
+
+  const elegirCliente = (c) => {
+    setClienteSel(c);
+    setErrorCliente('');
+  };
+
+  const onBuscarClienteKeyDown = (e) => {
+    if (e.key === 'Enter' && clientesFiltrados.length === 1) {
+      e.preventDefault();
+      elegirCliente(clientesFiltrados[0]);
+    }
+  };
+
+  const crearClienteRapido = async () => {
+    const nombre = (nuevoCliente?.nombre || '').trim();
+    if (!nombre) {
+      setErrorCliente('Escribí el nombre del cliente.');
+      return;
+    }
+    const res = await window.api.clientes.crear({ nombre, telefono: nuevoCliente.telefono });
+    if (res && res.success === false) {
+      setErrorCliente(res.error || 'No se pudo crear el cliente.');
+      return;
+    }
+    const lista = await cargarClientes();
+    const creado = lista.find((c) => c.id === res.id);
+    setClienteSel(creado || null);
+    setNuevoCliente(null);
+    setBusquedaCliente('');
+    setErrorCliente('');
+  };
+
+  // ----- Cálculos del cobro -----
+
   const paidNum = paid === '' ? total : parseInt(paid, 10);
-  const puedeConfirmar = metodoPago === 'qr' || paidNum >= total;
+
+  const saldoDespues = clienteSel ? clienteSel.saldo + total : 0;
+  const limiteCliente =
+    clienteSel && clienteSel.limite_credito !== null && clienteSel.limite_credito !== undefined
+      ? clienteSel.limite_credito
+      : null;
+  const excedeLimite = limiteCliente !== null && saldoDespues > limiteCliente + 0.005;
+
+  const puedeConfirmar =
+    metodoPago === 'qr' ||
+    (metodoPago === 'efectivo' && paidNum >= total) ||
+    (metodoPago === 'fiado' && !!clienteSel && !excedeLimite);
 
   const confirmarVenta = async () => {
     if (!puedeConfirmar) return;
@@ -178,7 +267,12 @@ function PuntoDeVenta({ usuario }) {
       precio_unitario: it.precio,
     }));
 
-    const resultado = await window.api.ventas.crear({ items, metodo_pago: metodoPago, usuario_id: usuario?.id });
+    const resultado = await window.api.ventas.crear({
+      items,
+      metodo_pago: metodoPago,
+      usuario_id: usuario?.id,
+      cliente_id: metodoPago === 'fiado' && clienteSel ? clienteSel.id : undefined,
+    });
 
     if (!resultado.success) {
       alert('Error al registrar la venta: ' + resultado.error);
@@ -190,6 +284,8 @@ function PuntoDeVenta({ usuario }) {
       total: resultado.total,
       metodo: metodoPago,
       vuelto: metodoPago === 'efectivo' ? paidNum - total : 0,
+      clienteNombre: metodoPago === 'fiado' && clienteSel ? clienteSel.nombre : null,
+      saldoNuevo: metodoPago === 'fiado' ? saldoDespues : null,
     });
     setSaleNo(resultado.ventaId + 1);
     cargarProductos();
@@ -210,6 +306,12 @@ function PuntoDeVenta({ usuario }) {
       if (k === '⌫') return prev.slice(0, -1);
       return (prev + k).replace(/^0+/, '').slice(0, 8);
     });
+  };
+
+  // Cierra el cobro solo si el mouse se APRETÓ sobre el fondo oscuro
+  const cerrarSiEsFondo = (e) => {
+    if (e.target !== e.currentTarget) return;
+    ventaConfirmada ? nuevaVenta() : cerrarPago();
   };
 
   const diff = paidNum - total;
@@ -396,8 +498,8 @@ function PuntoDeVenta({ usuario }) {
       </Modal>
 
       {modalAbierto && (
-        <div className="pv-modal-overlay" onClick={cerrarPago}>
-          <div className="pv-modal" onClick={(e) => e.stopPropagation()}>
+        <div className="pv-modal-overlay" onMouseDown={cerrarSiEsFondo}>
+          <div className="pv-modal">
             {!ventaConfirmada ? (
               <>
                 <div className="pv-modal-header">
@@ -412,19 +514,25 @@ function PuntoDeVenta({ usuario }) {
                   <div className="pv-method-toggle">
                     <button
                       className={metodoPago === 'efectivo' ? 'active' : ''}
-                      onClick={() => setMetodoPago('efectivo')}
+                      onClick={() => elegirMetodo('efectivo')}
                     >
                       Efectivo
                     </button>
                     <button
                       className={metodoPago === 'qr' ? 'active' : ''}
-                      onClick={() => setMetodoPago('qr')}
+                      onClick={() => elegirMetodo('qr')}
                     >
-                      Transferencia / QR
+                      Transferencia
+                    </button>
+                    <button
+                      className={metodoPago === 'fiado' ? 'active' : ''}
+                      onClick={() => elegirMetodo('fiado')}
+                    >
+                      Fiado
                     </button>
                   </div>
 
-                  {metodoPago === 'efectivo' ? (
+                  {metodoPago === 'efectivo' && (
                     <div className="pv-cash-grid">
                       <div className="pv-cash-left">
                         <label className="pv-paid-label">
@@ -463,13 +571,126 @@ function PuntoDeVenta({ usuario }) {
                         ))}
                       </div>
                     </div>
-                  ) : (
+                  )}
+
+                  {metodoPago === 'qr' && (
                     <div className="pv-transfer-box">
-  <span className="pv-transfer-label">Transferí al alias</span>
-  <span className="pv-transfer-alias">{aliasTransferencia || 'Sin configurar'}</span>
-  <span className="pv-transfer-hint">Confirmá cuando veas el pago acreditado</span>
-  <span className="pv-transfer-total">{formatearPrecio(total)}</span>
-</div>
+                      <span className="pv-transfer-label">Transferí al alias</span>
+                      <span className="pv-transfer-alias">{aliasTransferencia || 'Sin configurar'}</span>
+                      <span className="pv-transfer-hint">Confirmá cuando veas el pago acreditado</span>
+                      <span className="pv-transfer-total">{formatearPrecio(total)}</span>
+                    </div>
+                  )}
+
+                  {metodoPago === 'fiado' && (
+                    <div className="pv-fiado">
+                      {!clienteSel ? (
+                        nuevoCliente ? (
+                          <div className="pv-fiado-nuevo">
+                            <span className="pv-fiado-titulo">Nuevo cliente</span>
+                            <input
+                              autoFocus
+                              data-no-enter="1"
+                              className="pv-fiado-input"
+                              placeholder="Nombre"
+                              value={nuevoCliente.nombre}
+                              onChange={(e) => { setNuevoCliente({ ...nuevoCliente, nombre: e.target.value }); setErrorCliente(''); }}
+                              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); crearClienteRapido(); } }}
+                            />
+                            <input
+                              data-no-enter="1"
+                              className="pv-fiado-input"
+                              placeholder="Teléfono (opcional)"
+                              value={nuevoCliente.telefono}
+                              onChange={(e) => setNuevoCliente({ ...nuevoCliente, telefono: e.target.value })}
+                              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); crearClienteRapido(); } }}
+                            />
+                            <div className="pv-fiado-nuevo-actions">
+                              <button className="pv-fiado-btn-sec" onClick={() => { setNuevoCliente(null); setErrorCliente(''); }}>
+                                Cancelar
+                              </button>
+                              <button className="pv-fiado-btn-prim" onClick={crearClienteRapido}>
+                                Crear y elegir
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="pv-fiado-top">
+                              <input
+                                ref={clienteRef}
+                                data-no-enter="1"
+                                className="pv-fiado-input"
+                                placeholder="Buscar cliente por nombre o teléfono"
+                                value={busquedaCliente}
+                                onChange={(e) => setBusquedaCliente(e.target.value)}
+                                onKeyDown={onBuscarClienteKeyDown}
+                              />
+                              <button
+                                className="pv-fiado-btn-sec"
+                                onClick={() => { setNuevoCliente({ nombre: busquedaCliente, telefono: '' }); setErrorCliente(''); }}
+                              >
+                                + Nuevo
+                              </button>
+                            </div>
+                            <div className="pv-fiado-lista">
+                              {clientesFiltrados.length === 0 && (
+                                <div className="pv-fiado-vacio">
+                                  {clientes.length === 0
+                                    ? 'Todavía no hay clientes. Creá uno con "+ Nuevo".'
+                                    : 'No hay clientes que coincidan. Podés crearlo con "+ Nuevo".'}
+                                </div>
+                              )}
+                              {clientesFiltrados.map((c) => (
+                                <button key={c.id} className="pv-fiado-item" onClick={() => elegirCliente(c)}>
+                                  <span className="pv-fiado-item-nombre">{c.nombre}</span>
+                                  <span className={`pv-fiado-item-saldo ${c.saldo > 0 ? 'debe' : ''}`}>
+                                    {c.saldo > 0 ? `Debe ${formatearPrecio(c.saldo)}` : 'Al día'}
+                                  </span>
+                                </button>
+                              ))}
+                            </div>
+                          </>
+                        )
+                      ) : (
+                        <div className="pv-fiado-sel">
+                          <div className="pv-fiado-sel-head">
+                            <div className="pv-fiado-sel-id">
+                              <span className="pv-fiado-sel-nombre">{clienteSel.nombre}</span>
+                              <span className="pv-fiado-sel-tel">{clienteSel.telefono || 'Sin teléfono'}</span>
+                            </div>
+                            <button className="pv-fiado-btn-sec" onClick={() => setClienteSel(null)}>
+                              Cambiar
+                            </button>
+                          </div>
+                          <div className="pv-fiado-filas">
+                            <div>
+                              <span>Debe actualmente</span>
+                              <span>{formatearPrecio(clienteSel.saldo)}</span>
+                            </div>
+                            <div>
+                              <span>Esta venta</span>
+                              <span>+ {formatearPrecio(total)}</span>
+                            </div>
+                            <div className={`total ${excedeLimite ? 'excede' : ''}`}>
+                              <span>Quedaría debiendo</span>
+                              <span>{formatearPrecio(saldoDespues)}</span>
+                            </div>
+                            <div>
+                              <span>Límite de crédito</span>
+                              <span>{limiteCliente !== null ? formatearPrecio(limiteCliente) : 'Sin límite'}</span>
+                            </div>
+                          </div>
+                          {excedeLimite && (
+                            <div className="pv-fiado-aviso">
+                              Esta venta supera el límite de crédito del cliente. Aumentá el límite desde Clientes o cobrá una parte aparte.
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {errorCliente && <div className="pv-fiado-error">{errorCliente}</div>}
+                    </div>
                   )}
                 </div>
 
@@ -492,7 +713,7 @@ function PuntoDeVenta({ usuario }) {
                 <span className="pv-done-title">Venta registrada</span>
                 <span className="pv-done-subtitle">
                   N° {String(ventaConfirmada.no).padStart(6, '0')} ·{' '}
-                  {ventaConfirmada.metodo === 'qr' ? 'Transferencia / QR' : 'Efectivo'} ·{' '}
+                  {etiquetaMetodo(ventaConfirmada.metodo)} ·{' '}
                   {formatearPrecio(ventaConfirmada.total)}
                 </span>
                 {ventaConfirmada.vuelto > 0 && (
@@ -500,6 +721,14 @@ function PuntoDeVenta({ usuario }) {
                     <span>Vuelto a entregar</span>
                     <span className="pv-done-change-value">
                       {formatearPrecio(ventaConfirmada.vuelto)}
+                    </span>
+                  </div>
+                )}
+                {ventaConfirmada.clienteNombre && (
+                  <div className="pv-done-fiado">
+                    <span>A cuenta de {ventaConfirmada.clienteNombre}</span>
+                    <span className="pv-done-fiado-value">
+                      Debe {formatearPrecio(ventaConfirmada.saldoNuevo)}
                     </span>
                   </div>
                 )}

@@ -20,10 +20,13 @@ async function init() {
     crearTablasCompras();
     crearTablaConfig();
     crearTablasCaja();
+    crearTablasClientes();
     migrarVentasUsuarioId();
     migrarProductosCategoria();
     migrarProductosUnidad();
     migrarProductosVencimiento();
+    migrarVentasCliente();
+    migrarCajasFiado();
     save();
   } else {
     db = new SQL.Database();
@@ -34,6 +37,9 @@ async function init() {
     crearTablasCompras();
     crearTablaConfig();
     crearTablasCaja();
+    crearTablasClientes();
+    migrarVentasCliente();
+    migrarCajasFiado();
     save();
   }
 }
@@ -176,6 +182,36 @@ function crearTablasCaja() {
   `);
 }
 
+function crearTablasClientes() {
+  db.run(`
+    CREATE TABLE IF NOT EXISTS clientes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL,
+      telefono TEXT,
+      domicilio TEXT,
+      limite_credito REAL,
+      notas TEXT,
+      activo INTEGER NOT NULL DEFAULT 1
+    );
+  `);
+  // tipo: 'cargo' (compra fiada) o 'pago' (abono del cliente)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS cuenta_corriente (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      cliente_id INTEGER NOT NULL,
+      tipo TEXT NOT NULL,
+      monto REAL NOT NULL,
+      fecha TEXT NOT NULL,
+      venta_id INTEGER,
+      metodo_pago TEXT,
+      caja_id INTEGER,
+      usuario_id INTEGER,
+      nota TEXT,
+      FOREIGN KEY (cliente_id) REFERENCES clientes(id)
+    );
+  `);
+}
+
 function columnaExiste(tabla, columna) {
   const stmt = db.prepare(`PRAGMA table_info(${tabla})`);
   let existe = false;
@@ -210,6 +246,21 @@ function migrarProductosUnidad() {
 function migrarProductosVencimiento() {
   if (!columnaExiste('productos', 'fecha_vencimiento')) {
     db.run('ALTER TABLE productos ADD COLUMN fecha_vencimiento TEXT');
+  }
+}
+
+function migrarVentasCliente() {
+  if (!columnaExiste('ventas', 'cliente_id')) {
+    db.run('ALTER TABLE ventas ADD COLUMN cliente_id INTEGER');
+  }
+}
+
+function migrarCajasFiado() {
+  if (!columnaExiste('cajas', 'ventas_fiado')) {
+    db.run('ALTER TABLE cajas ADD COLUMN ventas_fiado REAL');
+  }
+  if (!columnaExiste('cajas', 'abonos_efectivo')) {
+    db.run('ALTER TABLE cajas ADD COLUMN abonos_efectivo REAL');
   }
 }
 
@@ -439,10 +490,202 @@ function productosStockBajo() {
   return resultados;
 }
 
+// ============ CLIENTES Y CUENTA CORRIENTE ============
+
+function redondear(n) {
+  return Math.round((Number(n) || 0) * 100) / 100;
+}
+
+function fmtMonto(n) {
+  return '$ ' + Math.round(n).toLocaleString('es-AR');
+}
+
+function saldoCliente(clienteId) {
+  const stmt = db.prepare(`
+    SELECT COALESCE(SUM(CASE WHEN tipo = 'cargo' THEN monto WHEN tipo = 'pago' THEN -monto ELSE 0 END), 0) as saldo
+    FROM cuenta_corriente
+    WHERE cliente_id = ?
+  `);
+  stmt.bind([clienteId]);
+  stmt.step();
+  const saldo = stmt.getAsObject().saldo;
+  stmt.free();
+  return redondear(saldo);
+}
+
+function obtenerCliente(id) {
+  const stmt = db.prepare('SELECT * FROM clientes WHERE id = ? AND activo = 1');
+  stmt.bind([id]);
+  let cliente = null;
+  if (stmt.step()) cliente = stmt.getAsObject();
+  stmt.free();
+  if (!cliente) return null;
+  cliente.saldo = saldoCliente(id);
+  return cliente;
+}
+
+function listarClientes({ busqueda } = {}) {
+  let query = `
+    SELECT c.id, c.nombre, c.telefono, c.domicilio, c.limite_credito, c.notas,
+           COALESCE(SUM(CASE WHEN cc.tipo = 'cargo' THEN cc.monto WHEN cc.tipo = 'pago' THEN -cc.monto ELSE 0 END), 0) as saldo,
+           MAX(cc.fecha) as ultimo_movimiento
+    FROM clientes c
+    LEFT JOIN cuenta_corriente cc ON cc.cliente_id = c.id
+    WHERE c.activo = 1
+  `;
+  const params = [];
+  if (busqueda && busqueda.trim()) {
+    query += ' AND (c.nombre LIKE ? OR c.telefono LIKE ?)';
+    const like = `%${busqueda.trim()}%`;
+    params.push(like, like);
+  }
+  query += ' GROUP BY c.id ORDER BY c.nombre COLLATE NOCASE';
+
+  const stmt = db.prepare(query);
+  stmt.bind(params);
+  const resultados = [];
+  while (stmt.step()) {
+    const fila = stmt.getAsObject();
+    fila.saldo = redondear(fila.saldo);
+    resultados.push(fila);
+  }
+  stmt.free();
+  return resultados;
+}
+
+function normalizarLimite(valor) {
+  if (valor === null || valor === undefined || valor === '') return null;
+  const n = Number(valor);
+  if (Number.isNaN(n) || n <= 0) {
+    throw new Error('El límite de crédito debe ser mayor a 0 (dejalo vacío para no poner límite)');
+  }
+  return redondear(n);
+}
+
+function nombreClienteExiste(nombre, excluirId = null) {
+  const stmt = db.prepare(
+    excluirId
+      ? 'SELECT id FROM clientes WHERE activo = 1 AND LOWER(nombre) = LOWER(?) AND id != ?'
+      : 'SELECT id FROM clientes WHERE activo = 1 AND LOWER(nombre) = LOWER(?)'
+  );
+  stmt.bind(excluirId ? [nombre, excluirId] : [nombre]);
+  const existe = stmt.step();
+  stmt.free();
+  return existe;
+}
+
+function crearCliente({ nombre, telefono, domicilio, limite_credito, notas } = {}) {
+  if (!nombre || !nombre.trim()) throw new Error('El nombre es obligatorio');
+  const nombreLimpio = nombre.trim();
+  if (nombreClienteExiste(nombreLimpio)) throw new Error('Ya existe un cliente con ese nombre');
+  const limite = normalizarLimite(limite_credito);
+
+  db.run(
+    'INSERT INTO clientes (nombre, telefono, domicilio, limite_credito, notas) VALUES (?, ?, ?, ?, ?)',
+    [nombreLimpio, (telefono || '').trim() || null, (domicilio || '').trim() || null, limite, (notas || '').trim() || null]
+  );
+  const idStmt = db.prepare('SELECT last_insert_rowid() as id');
+  idStmt.step();
+  const id = idStmt.getAsObject().id;
+  idStmt.free();
+  save();
+  return { success: true, id };
+}
+
+function actualizarCliente({ id, nombre, telefono, domicilio, limite_credito, notas } = {}) {
+  if (!nombre || !nombre.trim()) throw new Error('El nombre es obligatorio');
+  const nombreLimpio = nombre.trim();
+  if (nombreClienteExiste(nombreLimpio, id)) throw new Error('Ya existe un cliente con ese nombre');
+  const limite = normalizarLimite(limite_credito);
+
+  db.run(
+    'UPDATE clientes SET nombre = ?, telefono = ?, domicilio = ?, limite_credito = ?, notas = ? WHERE id = ?',
+    [nombreLimpio, (telefono || '').trim() || null, (domicilio || '').trim() || null, limite, (notas || '').trim() || null, id]
+  );
+  save();
+  return { success: true };
+}
+
+function eliminarCliente(id) {
+  const saldo = saldoCliente(id);
+  if (saldo !== 0) {
+    throw new Error(`No se puede eliminar: el cliente tiene un saldo de ${fmtMonto(saldo)}. Dejalo en $ 0 primero.`);
+  }
+  // Baja lógica: se conserva el historial de sus movimientos y ventas
+  db.run('UPDATE clientes SET activo = 0 WHERE id = ?', [id]);
+  save();
+  return { success: true };
+}
+
+function estadoCuenta(clienteId) {
+  const cliente = obtenerCliente(clienteId);
+  if (!cliente) throw new Error('Cliente no encontrado');
+
+  const stmt = db.prepare(`
+    SELECT cc.*, u.nombre as usuario_nombre
+    FROM cuenta_corriente cc
+    LEFT JOIN usuarios u ON u.id = cc.usuario_id
+    WHERE cc.cliente_id = ?
+    ORDER BY cc.fecha ASC, cc.id ASC
+  `);
+  stmt.bind([clienteId]);
+  const movimientos = [];
+  let acumulado = 0;
+  while (stmt.step()) {
+    const m = stmt.getAsObject();
+    acumulado = redondear(acumulado + (m.tipo === 'cargo' ? m.monto : -m.monto));
+    m.saldo_despues = acumulado;
+    movimientos.push(m);
+  }
+  stmt.free();
+  movimientos.reverse(); // más recientes primero
+
+  return { cliente, movimientos, saldo: cliente.saldo };
+}
+
+function registrarPagoCliente({ cliente_id, monto, metodo_pago, usuario_id, nota } = {}) {
+  const cliente = obtenerCliente(cliente_id);
+  if (!cliente) throw new Error('Cliente no encontrado');
+
+  const importe = Number(monto);
+  if (Number.isNaN(importe) || importe <= 0) throw new Error('El monto debe ser mayor a 0');
+  if (metodo_pago !== 'efectivo' && metodo_pago !== 'qr') throw new Error('Método de pago inválido');
+
+  if (cliente.saldo <= 0) throw new Error('Este cliente no tiene deuda');
+  if (redondear(importe) > cliente.saldo) {
+    throw new Error(`El pago supera la deuda actual (${fmtMonto(cliente.saldo)})`);
+  }
+
+  let cajaId = null;
+  if (metodo_pago === 'efectivo') {
+    const caja = cajaActual();
+    if (!caja) throw new Error('Abrí la caja para registrar un pago en efectivo');
+    cajaId = caja.id;
+  }
+
+  db.run(
+    `INSERT INTO cuenta_corriente (cliente_id, tipo, monto, fecha, metodo_pago, caja_id, usuario_id, nota)
+     VALUES (?, 'pago', ?, ?, ?, ?, ?, ?)`,
+    [cliente_id, redondear(importe), new Date().toISOString(), metodo_pago, cajaId, usuario_id || null, (nota || '').trim() || null]
+  );
+  save();
+  return { success: true, saldo: saldoCliente(cliente_id) };
+}
+
+function reporteSaldos() {
+  const clientes = listarClientes({}).filter((c) => c.saldo > 0);
+  clientes.sort((a, b) => b.saldo - a.saldo);
+  const total = redondear(clientes.reduce((s, c) => s + c.saldo, 0));
+  return { clientes, total };
+}
+
 // ============ VENTAS ============
 
-function crearVenta({ items, metodo_pago, usuario_id }) {
+const METODOS_PAGO = ['efectivo', 'qr', 'fiado'];
+
+function crearVenta({ items, metodo_pago, usuario_id, cliente_id }) {
   if (!items || items.length === 0) throw new Error('La venta no tiene productos');
+  if (!METODOS_PAGO.includes(metodo_pago)) throw new Error('Método de pago inválido');
 
   if (!cajaActual()) throw new Error('Tenés que abrir la caja antes de vender');
 
@@ -463,11 +706,30 @@ function crearVenta({ items, metodo_pago, usuario_id }) {
   }
 
   const total = items.reduce((s, it) => s + it.precio_unitario * it.cantidad, 0);
+
+  // Validaciones de fiado
+  let clienteVenta = null;
+  if (metodo_pago === 'fiado') {
+    if (!cliente_id) throw new Error('Elegí a qué cliente se le fía la venta');
+    clienteVenta = obtenerCliente(cliente_id);
+    if (!clienteVenta) throw new Error('El cliente no existe');
+    if (clienteVenta.limite_credito !== null && clienteVenta.limite_credito !== undefined) {
+      if (clienteVenta.saldo + total > clienteVenta.limite_credito + 0.005) {
+        throw new Error(
+          `Supera el límite de crédito de ${clienteVenta.nombre} (límite ${fmtMonto(clienteVenta.limite_credito)}, debe ${fmtMonto(clienteVenta.saldo)})`
+        );
+      }
+    }
+  }
+
   const fecha = new Date().toISOString();
 
   db.run('BEGIN TRANSACTION');
   try {
-    db.run('INSERT INTO ventas (fecha, total, metodo_pago, usuario_id) VALUES (?, ?, ?, ?)', [fecha, total, metodo_pago, usuario_id || null]);
+    db.run(
+      'INSERT INTO ventas (fecha, total, metodo_pago, usuario_id, cliente_id) VALUES (?, ?, ?, ?, ?)',
+      [fecha, total, metodo_pago, usuario_id || null, clienteVenta ? clienteVenta.id : null]
+    );
     const idStmt = db.prepare('SELECT last_insert_rowid() as id');
     idStmt.step();
     const ventaId = idStmt.getAsObject().id;
@@ -482,6 +744,14 @@ function crearVenta({ items, metodo_pago, usuario_id }) {
       db.run('UPDATE productos SET stock = stock - ? WHERE id = ?', [item.cantidad, item.producto_id]);
     }
 
+    if (clienteVenta) {
+      db.run(
+        `INSERT INTO cuenta_corriente (cliente_id, tipo, monto, fecha, venta_id, usuario_id)
+         VALUES (?, 'cargo', ?, ?, ?, ?)`,
+        [clienteVenta.id, redondear(total), fecha, ventaId, usuario_id || null]
+      );
+    }
+
     db.run('COMMIT');
     save();
     return { success: true, ventaId, total };
@@ -492,7 +762,12 @@ function crearVenta({ items, metodo_pago, usuario_id }) {
 }
 
 function listarVentas({ desde, hasta } = {}) {
-  let query = 'SELECT v.*, u.nombre as usuario_nombre FROM ventas v LEFT JOIN usuarios u ON u.id = v.usuario_id';
+  let query = `
+    SELECT v.*, u.nombre as usuario_nombre, cl.nombre as cliente_nombre
+    FROM ventas v
+    LEFT JOIN usuarios u ON u.id = v.usuario_id
+    LEFT JOIN clientes cl ON cl.id = v.cliente_id
+  `;
   const params = [];
   if (desde && hasta) {
     query += ' WHERE v.fecha BETWEEN ? AND ?';
@@ -524,11 +799,8 @@ function detalleVenta(venta_id) {
 
 // ============ CAJA (apertura, movimientos, cierre) ============
 
-// Nota: en ventas, metodo_pago 'qr' = transferencia; cualquier otro valor se toma como efectivo.
-
-function redondear(n) {
-  return Math.round((Number(n) || 0) * 100) / 100;
-}
+// En ventas: 'qr' = transferencia, 'fiado' = a cuenta corriente (no entra plata),
+// cualquier otro valor se toma como efectivo.
 
 function fechaLocalStr(fecha) {
   const d = new Date(fecha);
@@ -583,8 +855,9 @@ function calcularTotalesCaja(caja) {
 
   const stmtVentas = db.prepare(`
     SELECT
-      COALESCE(SUM(CASE WHEN metodo_pago = 'qr' THEN 0 ELSE total END), 0) as efectivo,
+      COALESCE(SUM(CASE WHEN metodo_pago IN ('qr', 'fiado') THEN 0 ELSE total END), 0) as efectivo,
       COALESCE(SUM(CASE WHEN metodo_pago = 'qr' THEN total ELSE 0 END), 0) as transferencia,
+      COALESCE(SUM(CASE WHEN metodo_pago = 'fiado' THEN total ELSE 0 END), 0) as fiado,
       COUNT(*) as cantidad
     FROM ventas
     WHERE fecha >= ? AND fecha <= ?
@@ -610,13 +883,39 @@ function calcularTotalesCaja(caja) {
   }
   stmtMov.free();
 
+  // Abonos de clientes (cobros de cuenta corriente)
+  const stmtAbonoEfvo = db.prepare(`
+    SELECT COALESCE(SUM(monto), 0) as total
+    FROM cuenta_corriente
+    WHERE tipo = 'pago' AND metodo_pago = 'efectivo' AND caja_id = ?
+  `);
+  stmtAbonoEfvo.bind([caja.id]);
+  stmtAbonoEfvo.step();
+  const abonosEfectivo = stmtAbonoEfvo.getAsObject().total;
+  stmtAbonoEfvo.free();
+
+  const stmtAbonoQr = db.prepare(`
+    SELECT COALESCE(SUM(monto), 0) as total
+    FROM cuenta_corriente
+    WHERE tipo = 'pago' AND metodo_pago = 'qr' AND fecha >= ? AND fecha <= ?
+  `);
+  stmtAbonoQr.bind([caja.fecha_apertura, hasta]);
+  stmtAbonoQr.step();
+  const abonosTransferencia = stmtAbonoQr.getAsObject().total;
+  stmtAbonoQr.free();
+
   const ventasEfectivo = redondear(v.efectivo);
   const ventasTransferencia = redondear(v.transferencia);
-  const esperado = redondear(caja.monto_inicial + ventasEfectivo + entradas - salidas);
+  const ventasFiado = redondear(v.fiado);
+  const abonosEfvo = redondear(abonosEfectivo);
+  const esperado = redondear(caja.monto_inicial + ventasEfectivo + abonosEfvo + entradas - salidas);
 
   return {
     ventasEfectivo,
     ventasTransferencia,
+    ventasFiado,
+    abonosEfectivo: abonosEfvo,
+    abonosTransferencia: redondear(abonosTransferencia),
     cantidadVentas: v.cantidad,
     entradas: redondear(entradas),
     salidas: redondear(salidas),
@@ -684,13 +983,15 @@ function cerrarCaja({ efectivoContado, usuarioId, notas } = {}) {
   db.run(
     `UPDATE cajas SET
        fecha_cierre = ?, usuario_cierre_id = ?,
-       ventas_efectivo = ?, ventas_transferencia = ?, total_entradas = ?, total_salidas = ?,
+       ventas_efectivo = ?, ventas_transferencia = ?, ventas_fiado = ?, abonos_efectivo = ?,
+       total_entradas = ?, total_salidas = ?,
        efectivo_esperado = ?, efectivo_contado = ?, diferencia = ?,
        estado = 'cerrada', notas = ?
      WHERE id = ?`,
     [
       fechaCierre, usuarioId || null,
-      totales.ventasEfectivo, totales.ventasTransferencia, totales.entradas, totales.salidas,
+      totales.ventasEfectivo, totales.ventasTransferencia, totales.ventasFiado, totales.abonosEfectivo,
+      totales.entradas, totales.salidas,
       totales.esperado, contadoRedondeado, diferencia,
       notas && notas.trim() ? notas.trim() : null,
       caja.id,
@@ -815,9 +1116,15 @@ function escaparCSV(valor) {
   return str;
 }
 
+function etiquetaMetodo(metodo) {
+  if (metodo === 'qr') return 'Transferencia';
+  if (metodo === 'fiado') return 'Fiado';
+  return 'Efectivo';
+}
+
 function exportarVentasCSV({ desde, hasta }) {
   const ventas = listarVentas({ desde, hasta });
-  const filas = [['N°', 'Fecha', 'Hora', 'Usuario', 'Método de pago', 'Total']];
+  const filas = [['N°', 'Fecha', 'Hora', 'Usuario', 'Método de pago', 'Cliente', 'Total']];
 
   for (const v of ventas) {
     const d = new Date(v.fecha);
@@ -828,7 +1135,8 @@ function exportarVentasCSV({ desde, hasta }) {
       fecha,
       hora,
       v.usuario_nombre || '',
-      v.metodo_pago === 'qr' ? 'Transferencia' : 'Efectivo',
+      etiquetaMetodo(v.metodo_pago),
+      v.cliente_nombre || '',
       v.total,
     ]);
   }
@@ -1010,6 +1318,8 @@ module.exports = {
   listarProductos, listarCategorias, buscarProductoPorCodigo, crearProducto, actualizarProducto, eliminarProducto,
   actualizarPreciosPorPorcentaje, productosPorVencer,
   ajustarStock, productosStockBajo,
+  listarClientes, obtenerCliente, crearCliente, actualizarCliente, eliminarCliente,
+  estadoCuenta, registrarPagoCliente, reporteSaldos,
   crearVenta, listarVentas, detalleVenta,
   cajaActual, ultimoCierre, abrirCaja, resumenCaja, registrarMovimientoCaja, listarMovimientosCaja, cerrarCaja, listarCierres,
   resumenVentas, productosMasVendidos, ventasPorDia, compararPeriodos,

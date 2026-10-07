@@ -121,6 +121,16 @@ ipcMain.handle('productos:porVencer', (e, params) => db.productosPorVencer(param
 ipcMain.handle('stock:ajustar', envolver((e, data) => db.ajustarStock(data)));
 ipcMain.handle('stock:bajo', () => db.productosStockBajo());
 
+// --- CLIENTES / CUENTA CORRIENTE ---
+ipcMain.handle('clientes:listar', (e, params) => db.listarClientes(params || {}));
+ipcMain.handle('clientes:obtener', (e, id) => db.obtenerCliente(id));
+ipcMain.handle('clientes:crear', envolver((e, data) => db.crearCliente(data)));
+ipcMain.handle('clientes:actualizar', envolver((e, data) => db.actualizarCliente(data)));
+ipcMain.handle('clientes:eliminar', envolver((e, id) => db.eliminarCliente(id)));
+ipcMain.handle('clientes:estadoCuenta', envolver((e, id) => db.estadoCuenta(id)));
+ipcMain.handle('clientes:registrarPago', envolver((e, data) => db.registrarPagoCliente(data)));
+ipcMain.handle('clientes:saldos', () => db.reporteSaldos());
+
 // --- VENTAS ---
 ipcMain.handle('ventas:crear', envolver((e, data) => db.crearVenta(data)));
 ipcMain.handle('ventas:listar', (e, rango) => db.listarVentas(rango));

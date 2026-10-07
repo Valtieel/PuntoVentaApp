@@ -3,9 +3,13 @@ import './ConfirmDialog.css';
 function ConfirmDialog({ abierto, titulo, mensaje, onConfirmar, onCancelar }) {
   if (!abierto) return null;
 
+  const cancelarSiEsFondo = (e) => {
+    if (e.target === e.currentTarget) onCancelar();
+  };
+
   return (
-    <div className="confirm-overlay" onClick={onCancelar}>
-      <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
+    <div className="confirm-overlay" onMouseDown={cancelarSiEsFondo}>
+      <div className="confirm-box">
         {titulo && <h3 className="confirm-title">{titulo}</h3>}
         <p className="confirm-msg">{mensaje}</p>
         <div className="confirm-actions">

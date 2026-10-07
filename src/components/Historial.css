@@ -245,3 +245,19 @@
 .hist-btn-exportar:hover {
   background: var(--surface2);
 }
+
+.hist-metodo.fiado {
+  background: #FCEFD9;
+  color: #8A5A08;
+}
+
+[data-theme='dark'] .hist-metodo.fiado {
+  background: #3A2D12;
+  color: #F0B455;
+}
+
+.hist-cliente {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}

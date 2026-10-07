@@ -333,6 +333,7 @@ function Caja({ usuario, esDueño, onCajaCambiada }) {
           <div className="cj-card">
             <FilaDesglose label="Apertura" valor={c.monto_inicial} signo="+" />
             <FilaDesglose label="Ventas en efectivo" valor={c.ventas_efectivo} signo="+" />
+            <FilaDesglose label="Abonos de clientes (efectivo)" valor={c.abonos_efectivo || 0} signo="+" />
             <FilaDesglose label="Entradas" valor={c.total_entradas} signo="+" />
             <FilaDesglose label="Salidas" valor={c.total_salidas} signo="-" />
             <div className="cj-fila total">
@@ -348,7 +349,8 @@ function Caja({ usuario, esDueño, onCajaCambiada }) {
               <span className="cj-fila-valor">{textoDiferencia(c.diferencia)}</span>
             </div>
             <p className="cj-nota">
-              Además se vendieron {formatearMonto(c.ventas_transferencia)} por transferencia (no suman a la caja).
+              Fuera de la caja: {formatearMonto(c.ventas_transferencia)} por transferencia y{' '}
+              {formatearMonto(c.ventas_fiado || 0)} a fiado.
             </p>
           </div>
 
@@ -363,7 +365,9 @@ function Caja({ usuario, esDueño, onCajaCambiada }) {
   if (!datos) return null;
 
   const { caja, movimientos, totales } = datos;
-  const totalVendido = totales ? totales.ventasEfectivo + totales.ventasTransferencia : 0;
+  const totalVendido = totales
+    ? totales.ventasEfectivo + totales.ventasTransferencia + totales.ventasFiado
+    : 0;
 
   return (
     <div className="cj-root">
@@ -402,6 +406,7 @@ function Caja({ usuario, esDueño, onCajaCambiada }) {
                 <div className="cj-desglose">
                   <FilaDesglose label="Apertura" valor={caja.monto_inicial} signo="+" />
                   <FilaDesglose label="Ventas en efectivo" valor={totales.ventasEfectivo} signo="+" />
+                  <FilaDesglose label="Abonos de clientes (efectivo)" valor={totales.abonosEfectivo} signo="+" />
                   <FilaDesglose label="Entradas" valor={totales.entradas} signo="+" />
                   <FilaDesglose label="Salidas" valor={totales.salidas} signo="-" />
                 </div>
@@ -412,12 +417,18 @@ function Caja({ usuario, esDueño, onCajaCambiada }) {
                 <div className="cj-desglose">
                   <FilaDesglose label="En efectivo" valor={totales.ventasEfectivo} />
                   <FilaDesglose label="Por transferencia" valor={totales.ventasTransferencia} />
+                  <FilaDesglose label="A fiado (cuenta corriente)" valor={totales.ventasFiado} />
                   <div className="cj-fila total">
                     <span>Total vendido</span>
                     <span className="cj-fila-valor">{formatearMonto(totalVendido)}</span>
                   </div>
+                  {totales.abonosTransferencia > 0 && (
+                    <FilaDesglose label="Abonos de clientes por transferencia" valor={totales.abonosTransferencia} />
+                  )}
                 </div>
-                <p className="cj-nota">Las transferencias no suman al efectivo de la caja.</p>
+                <p className="cj-nota">
+                  Las transferencias y el fiado no suman al efectivo de la caja. Los abonos en efectivo sí.
+                </p>
               </div>
             </div>
           ) : (
@@ -478,6 +489,10 @@ function Caja({ usuario, esDueño, onCajaCambiada }) {
                         <tr className="cj-detalle">
                           <td colSpan={8}>
                             {c.notas && <p className="cj-notas-cierre"><strong>Notas:</strong> {c.notas}</p>}
+                            <p className="cj-notas-cierre">
+                              <strong>Fiado del turno:</strong> {formatearMonto(c.ventas_fiado || 0)} ·{' '}
+                              <strong>Abonos en efectivo:</strong> {formatearMonto(c.abonos_efectivo || 0)}
+                            </p>
                             <TablaMovimientos movimientos={movsExpandido} />
                           </td>
                         </tr>

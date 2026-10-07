@@ -27,6 +27,16 @@ contextBridge.exposeInMainWorld('api', {
     ajustar: (data) => ipcRenderer.invoke('stock:ajustar', data),
     bajo: () => ipcRenderer.invoke('stock:bajo'),
   },
+  clientes: {
+    listar: (params) => ipcRenderer.invoke('clientes:listar', params),
+    obtener: (id) => ipcRenderer.invoke('clientes:obtener', id),
+    crear: (data) => ipcRenderer.invoke('clientes:crear', data),
+    actualizar: (data) => ipcRenderer.invoke('clientes:actualizar', data),
+    eliminar: (id) => ipcRenderer.invoke('clientes:eliminar', id),
+    estadoCuenta: (id) => ipcRenderer.invoke('clientes:estadoCuenta', id),
+    registrarPago: (data) => ipcRenderer.invoke('clientes:registrarPago', data),
+    saldos: () => ipcRenderer.invoke('clientes:saldos'),
+  },
   ventas: {
     crear: (data) => ipcRenderer.invoke('ventas:crear', data),
     listar: (rango) => ipcRenderer.invoke('ventas:listar', rango),
