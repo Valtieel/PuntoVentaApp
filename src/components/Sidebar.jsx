@@ -7,10 +7,11 @@ const NAV = [
   { id: 'clientes', label: 'Clientes', icon: 'cli', atajo: 'F4' },
   { id: 'stock', label: 'Stock', icon: 'stock', atajo: 'F5' },
   { id: 'productos', label: 'Productos', icon: 'prod', atajo: 'F6' },
-  { id: 'proveedores', label: 'Proveedores', icon: 'prov', atajo: 'F7' },
-  { id: 'reportes', label: 'Reportes', icon: 'rep', atajo: 'F8' },
-  { id: 'historial', label: 'Historial', icon: 'hist', atajo: 'F9' },
-  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F10' },
+  { id: 'promociones', label: 'Promociones', icon: 'promo', atajo: 'F7' },
+  { id: 'proveedores', label: 'Proveedores', icon: 'prov', atajo: 'F8' },
+  { id: 'reportes', label: 'Reportes', icon: 'rep', atajo: 'F9' },
+  { id: 'historial', label: 'Historial', icon: 'hist', atajo: 'F10' },
+  { id: 'config', label: 'Configuración', icon: 'conf', atajo: 'F11' },
 ];
 
 const PANTALLAS_PARA_TODOS = ['venta', 'caja', 'clientes', 'stock'];
@@ -78,6 +79,13 @@ function Icono({ tipo }) {
         <path d="M21 8l-9-5-9 5 9 5 9-5z" />
         <path d="M3 8v8l9 5 9-5V8" />
         <path d="M12 13v8" />
+      </svg>
+    );
+  if (tipo === 'promo')
+    return (
+      <svg {...props}>
+        <path d="M3 12V4h8l9 9-8 8-9-9z" />
+        <circle cx="7.5" cy="8.5" r="1.3" />
       </svg>
     );
   if (tipo === 'prov')

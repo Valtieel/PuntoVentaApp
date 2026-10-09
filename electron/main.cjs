@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, Notification } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Notification, Menu } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const db = require('./db/database.cjs');
@@ -78,6 +78,22 @@ function createWindow() {
     }
   }
 
+  // Sin menú de ventana, los atajos de desarrollo se manejan a mano (solo en desarrollo):
+  // Ctrl+R recarga la app y Ctrl+Shift+I abre las herramientas de desarrollo.
+  if (!app.isPackaged) {
+    mainWindow.webContents.on('before-input-event', (event, input) => {
+      if (input.type !== 'keyDown' || !input.control) return;
+      const tecla = String(input.key).toLowerCase();
+      if (tecla === 'r' && !input.shift) {
+        mainWindow.webContents.reload();
+        event.preventDefault();
+      } else if (tecla === 'i' && input.shift) {
+        mainWindow.webContents.toggleDevTools();
+        event.preventDefault();
+      }
+    });
+  }
+
   mainWindow.once('ready-to-show', () => {
     mainWindow.maximize();
     mainWindow.show();
@@ -98,6 +114,7 @@ function createWindow() {
     mainWindow.loadFile(path.join(__dirname, '../dist/index.html'));
   }
 }
+
 function mostrarNotificacionesInicio() {
   const stockBajo = db.productosStockBajo();
   const porVencer = db.productosPorVencer({ dias: 3 });
@@ -134,6 +151,8 @@ app.whenReady().then(async () => {
     return;
   }
 
+  // Sin barra de menú: un punto de venta no la necesita y además libera F10 y F11 para la app
+  Menu.setApplicationMenu(null);
   createWindow();
 
   // Backup automático, en segundo plano, sin interrumpir el arranque
@@ -209,6 +228,15 @@ ipcMain.handle('clientes:eliminar', envolver((e, id) => db.eliminarCliente(id)))
 ipcMain.handle('clientes:estadoCuenta', envolver((e, id) => db.estadoCuenta(id)));
 ipcMain.handle('clientes:registrarPago', envolver((e, data) => db.registrarPagoCliente(data)));
 ipcMain.handle('clientes:saldos', () => db.reporteSaldos());
+
+// --- PROMOCIONES ---
+ipcMain.handle('promociones:listar', () => db.listarPromociones());
+ipcMain.handle('promociones:vigentes', () => db.promocionesVigentes());
+ipcMain.handle('promociones:crear', envolver((e, data) => db.crearPromocion(data)));
+ipcMain.handle('promociones:actualizar', envolver((e, data) => db.actualizarPromocion(data)));
+ipcMain.handle('promociones:estado', envolver((e, data) => db.cambiarEstadoPromocion(data)));
+ipcMain.handle('promociones:eliminar', envolver((e, id) => db.eliminarPromocion(id)));
+ipcMain.handle('promociones:calcular', envolver((e, data) => db.calcularDescuentosCarrito(data)));
 
 // --- VENTAS ---
 ipcMain.handle('ventas:crear', envolver((e, data) => db.crearVenta(data)));

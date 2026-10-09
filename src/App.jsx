@@ -8,6 +8,7 @@ import Caja from './components/Caja';
 import Clientes from './components/Clientes';
 import Stock from './components/Stock';
 import Productos from './components/Productos';
+import Promociones from './components/Promociones';
 import Proveedores from './components/Proveedores';
 import Reportes from './components/Reportes';
 import Historial from './components/Historial';
@@ -20,10 +21,11 @@ const ATAJOS = {
   F4: 'clientes',
   F5: 'stock',
   F6: 'productos',
-  F7: 'proveedores',
-  F8: 'reportes',
-  F9: 'historial',
-  F10: 'config',
+  F7: 'promociones',
+  F8: 'proveedores',
+  F9: 'reportes',
+  F10: 'historial',
+  F11: 'config',
 };
 
 const PANTALLAS_PARA_TODOS = ['venta', 'caja', 'clientes', 'stock'];
@@ -134,6 +136,7 @@ function App() {
         {pantalla === 'clientes' && <Clientes usuario={usuario} />}
         {pantalla === 'stock' && <Stock />}
         {pantalla === 'productos' && esDueño && <Productos />}
+        {pantalla === 'promociones' && esDueño && <Promociones />}
         {pantalla === 'proveedores' && esDueño && <Proveedores />}
         {pantalla === 'reportes' && esDueño && <Reportes />}
         {pantalla === 'historial' && esDueño && <Historial />}

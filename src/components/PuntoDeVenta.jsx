@@ -16,6 +16,26 @@ function etiquetaMetodo(m) {
   return 'Efectivo';
 }
 
+const SIN_DESCUENTOS = { porId: {}, total: 0 };
+
+// Le pide al backend el descuento de cada línea del carrito (devuelve un mapa por producto)
+async function calcularDescuentos(lineas) {
+  if (lineas.length === 0) return SIN_DESCUENTOS;
+  const r = await window.api.promociones.calcular({
+    items: lineas.map((it) => ({
+      producto_id: it.id,
+      cantidad: it.qty,
+      precio_unitario: it.precio,
+    })),
+  });
+  if (!r || r.success === false) return SIN_DESCUENTOS;
+  const porId = {};
+  lineas.forEach((it, i) => {
+    porId[it.id] = r.items[i];
+  });
+  return { porId, total: r.descuentoTotal };
+}
+
 function PuntoDeVenta({ usuario }) {
   const [productos, setProductos] = useState([]);
   const [query, setQuery] = useState('');
@@ -31,6 +51,10 @@ function PuntoDeVenta({ usuario }) {
   const [pesoModal, setPesoModal] = useState(null);
   const [pesoInput, setPesoInput] = useState('');
 
+  // Promociones
+  const [vigentes, setVigentes] = useState([]);
+  const [descuentos, setDescuentos] = useState(SIN_DESCUENTOS);
+
   // Fiado
   const [clientes, setClientes] = useState([]);
   const [busquedaCliente, setBusquedaCliente] = useState('');
@@ -43,6 +67,7 @@ function PuntoDeVenta({ usuario }) {
   const listRef = useRef(null);
   const pesoRef = useRef(null);
   const clienteRef = useRef(null);
+  const calcSeq = useRef(0);
 
   const cargarProductos = async () => {
     const data = await window.api.productos.listar();
@@ -60,7 +85,18 @@ function PuntoDeVenta({ usuario }) {
     window.api.config.obtener('alias_transferencia').then((valor) => {
       if (valor) setAliasTransferencia(valor);
     });
+    window.api.promociones.vigentes().then((lista) => {
+      if (Array.isArray(lista)) setVigentes(lista);
+    });
   }, []);
+
+  // Cada vez que cambia el carrito, se recalculan las ofertas (el backend decide)
+  useEffect(() => {
+    const seq = ++calcSeq.current;
+    calcularDescuentos(cart).then((d) => {
+      if (seq === calcSeq.current) setDescuentos(d);
+    });
+  }, [cart]);
 
   useEffect(() => {
     const handleKey = (e) => {
@@ -90,7 +126,17 @@ function PuntoDeVenta({ usuario }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   });
 
-  const total = cart.reduce((s, it) => s + it.precio * it.qty, 0);
+  // ----- Totales (con las ofertas ya aplicadas) -----
+
+  const subtotal = cart.reduce((s, it) => s + it.precio * it.qty, 0);
+  const descuentoTotal = Math.min(descuentos.total, subtotal);
+  const total = subtotal - descuentoTotal;
+
+  // Etiqueta de oferta por producto, para las tarjetas
+  const ofertaPorProducto = {};
+  vigentes.forEach((p) => {
+    if (!ofertaPorProducto[p.producto_id]) ofertaPorProducto[p.producto_id] = p.descripcion;
+  });
 
   const resultados = productos.filter((p) => {
     if (!query.trim()) return true;
@@ -173,8 +219,12 @@ function PuntoDeVenta({ usuario }) {
     }
   };
 
-  const abrirPago = () => {
+  const abrirPago = async () => {
     if (cart.length === 0) return;
+    // Recalculamos justo antes de cobrar, por si el carrito cambió hace un instante
+    const d = await calcularDescuentos(cart);
+    setDescuentos(d);
+
     setPaid('');
     setMetodoPago('efectivo');
     setVentaConfirmada(null);
@@ -282,6 +332,7 @@ function PuntoDeVenta({ usuario }) {
     setVentaConfirmada({
       no: resultado.ventaId,
       total: resultado.total,
+      descuento: resultado.descuentoTotal || 0,
       metodo: metodoPago,
       vuelto: metodoPago === 'efectivo' ? paidNum - total : 0,
       clienteNombre: metodoPago === 'fiado' && clienteSel ? clienteSel.nombre : null,
@@ -345,6 +396,7 @@ function PuntoDeVenta({ usuario }) {
           <div className="pv-grid">
             {resultados.map((p) => {
               const enCarrito = cart.find((it) => it.id === p.id);
+              const oferta = ofertaPorProducto[p.id];
               return (
                 <button
                   key={p.id}
@@ -357,6 +409,7 @@ function PuntoDeVenta({ usuario }) {
                       {p.unidad === 'kg' && <span className="pv-card-kg">KG</span>}
                     </span>
                   </div>
+                  {oferta && <span className="pv-card-oferta">OFERTA · {oferta}</span>}
                   <div className="pv-card-bottom">
                     <span className="pv-card-price">
                       {formatearPrecio(p.precio)}
@@ -397,6 +450,7 @@ function PuntoDeVenta({ usuario }) {
           )}
           {cart.map((it) => {
             const esKg = it.unidad === 'kg';
+            const d = descuentos.porId[it.id];
             return (
               <div
                 key={it.id}
@@ -427,12 +481,30 @@ function PuntoDeVenta({ usuario }) {
                   </span>
                   <span className="pv-cart-item-sub">{formatearPrecio(it.precio * it.qty)}</span>
                 </div>
+                {d && d.descuento > 0 && (
+                  <div className="pv-cart-item-oferta">
+                    <span>{d.promocion_nombre}</span>
+                    <span>− {formatearPrecio(d.descuento)}</span>
+                  </div>
+                )}
               </div>
             );
           })}
         </div>
 
         <div className="pv-cart-footer">
+          {descuentoTotal > 0 && (
+            <>
+              <div className="pv-total-sub">
+                <span>Subtotal</span>
+                <span>{formatearPrecio(subtotal)}</span>
+              </div>
+              <div className="pv-total-desc">
+                <span>Ofertas</span>
+                <span>− {formatearPrecio(descuentoTotal)}</span>
+              </div>
+            </>
+          )}
           <div className="pv-total-row">
             <span>Total</span>
             <span className="pv-total-value">{formatearPrecio(total)}</span>
@@ -507,6 +579,9 @@ function PuntoDeVenta({ usuario }) {
                   <div className="pv-modal-total">
                     <span>Total</span>
                     <span className="pv-modal-total-value">{formatearPrecio(total)}</span>
+                    {descuentoTotal > 0 && (
+                      <span className="pv-modal-ahorro">Incluye ofertas: − {formatearPrecio(descuentoTotal)}</span>
+                    )}
                   </div>
                 </div>
 
@@ -716,6 +791,11 @@ function PuntoDeVenta({ usuario }) {
                   {etiquetaMetodo(ventaConfirmada.metodo)} ·{' '}
                   {formatearPrecio(ventaConfirmada.total)}
                 </span>
+                {ventaConfirmada.descuento > 0 && (
+                  <span className="pv-done-ahorro">
+                    Ahorro por ofertas: {formatearPrecio(ventaConfirmada.descuento)}
+                  </span>
+                )}
                 {ventaConfirmada.vuelto > 0 && (
                   <div className="pv-done-change">
                     <span>Vuelto a entregar</span>

@@ -25,12 +25,14 @@ async function init() {
     crearTablasCompras();
     crearTablasCaja();
     crearTablasClientes();
+    crearTablasPromociones();
     migrarVentasUsuarioId();
     migrarProductosCategoria();
     migrarProductosUnidad();
     migrarProductosVencimiento();
     migrarVentasCliente();
     migrarCajasFiado();
+    migrarVentaItemsDescuento();
     save();
     guardarConfig('version_app', app.getVersion());
   } else {
@@ -43,8 +45,10 @@ async function init() {
     crearTablaConfig();
     crearTablasCaja();
     crearTablasClientes();
+    crearTablasPromociones();
     migrarVentasCliente();
     migrarCajasFiado();
+    migrarVentaItemsDescuento();
     save();
     guardarConfig('version_app', app.getVersion());
   }
@@ -246,6 +250,26 @@ function crearTablasClientes() {
   `);
 }
 
+function crearTablasPromociones() {
+  // tipo: 'precio' (precio de oferta), 'nxm' (llevás N pagás M),
+  //       'pack' (N por $ fijo), 'porcentaje' (% de descuento, opcionalmente desde N unidades)
+  db.run(`
+    CREATE TABLE IF NOT EXISTS promociones (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL,
+      producto_id INTEGER NOT NULL,
+      tipo TEXT NOT NULL,
+      cantidad_minima REAL,
+      cantidad_paga REAL,
+      valor REAL,
+      fecha_desde TEXT,
+      fecha_hasta TEXT,
+      activa INTEGER NOT NULL DEFAULT 1,
+      FOREIGN KEY (producto_id) REFERENCES productos(id)
+    );
+  `);
+}
+
 function columnaExiste(tabla, columna) {
   const stmt = db.prepare(`PRAGMA table_info(${tabla})`);
   let existe = false;
@@ -295,6 +319,15 @@ function migrarCajasFiado() {
   }
   if (!columnaExiste('cajas', 'abonos_efectivo')) {
     db.run('ALTER TABLE cajas ADD COLUMN abonos_efectivo REAL');
+  }
+}
+
+function migrarVentaItemsDescuento() {
+  if (!columnaExiste('venta_items', 'descuento')) {
+    db.run('ALTER TABLE venta_items ADD COLUMN descuento REAL NOT NULL DEFAULT 0');
+  }
+  if (!columnaExiste('venta_items', 'promocion_nombre')) {
+    db.run('ALTER TABLE venta_items ADD COLUMN promocion_nombre TEXT');
   }
 }
 
@@ -399,6 +432,15 @@ function listarProductos() {
   return resultados;
 }
 
+function obtenerProducto(id) {
+  const stmt = db.prepare('SELECT * FROM productos WHERE id = ?');
+  stmt.bind([id]);
+  let producto = null;
+  if (stmt.step()) producto = stmt.getAsObject();
+  stmt.free();
+  return producto;
+}
+
 function listarCategorias() {
   const stmt = db.prepare('SELECT DISTINCT categoria FROM productos WHERE categoria IS NOT NULL ORDER BY categoria');
   const resultados = [];
@@ -454,6 +496,7 @@ function actualizarProducto({ id, nombre, codigo_barras, categoria, unidad, prec
 }
 
 function eliminarProducto(id) {
+  db.run('DELETE FROM promociones WHERE producto_id = ?', [id]);
   db.run('DELETE FROM productos WHERE id = ?', [id]);
   save();
   return { success: true };
@@ -713,6 +756,208 @@ function reporteSaldos() {
   return { clientes, total };
 }
 
+// ============ PROMOCIONES ============
+
+const TIPOS_PROMO = ['precio', 'nxm', 'pack', 'porcentaje'];
+
+function describirPromocion(p) {
+  if (p.tipo === 'precio') return `Oferta ${fmtMonto(p.valor)}`;
+  if (p.tipo === 'nxm') return `${p.cantidad_minima}x${p.cantidad_paga}`;
+  if (p.tipo === 'pack') return `${p.cantidad_minima} por ${fmtMonto(p.valor)}`;
+  const pct = `${p.valor}% off`;
+  return p.cantidad_minima && p.cantidad_minima > 1 ? `${pct} llevando ${p.cantidad_minima} o más` : pct;
+}
+
+// 'apagada' | 'programada' (todavía no empieza) | 'vencida' | 'vigente'
+function estadoPromocion(p, hoy = fechaLocalStr(new Date())) {
+  if (!p.activa) return 'apagada';
+  if (p.fecha_desde && hoy < p.fecha_desde) return 'programada';
+  if (p.fecha_hasta && hoy > p.fecha_hasta) return 'vencida';
+  return 'vigente';
+}
+
+function listarPromociones() {
+  const stmt = db.prepare(`
+    SELECT pr.*, p.nombre as producto_nombre, p.unidad as producto_unidad, p.precio as producto_precio
+    FROM promociones pr
+    JOIN productos p ON p.id = pr.producto_id
+    ORDER BY pr.id DESC
+  `);
+  const hoy = fechaLocalStr(new Date());
+  const resultados = [];
+  while (stmt.step()) {
+    const fila = stmt.getAsObject();
+    fila.estado = estadoPromocion(fila, hoy);
+    fila.descripcion = describirPromocion(fila);
+    resultados.push(fila);
+  }
+  stmt.free();
+  return resultados;
+}
+
+function promocionesVigentes() {
+  return listarPromociones().filter((p) => p.estado === 'vigente');
+}
+
+function aNumeroONull(x) {
+  if (x === '' || x === null || x === undefined) return null;
+  return Number(x);
+}
+
+function normalizarPromocion({ producto_id, tipo, nombre, cantidad_minima, cantidad_paga, valor, fecha_desde, fecha_hasta } = {}) {
+  const producto = obtenerProducto(producto_id);
+  if (!producto) throw new Error('Elegí un producto para la promoción');
+  if (!TIPOS_PROMO.includes(tipo)) throw new Error('Tipo de promoción inválido');
+
+  const esKg = producto.unidad === 'kg';
+  if (esKg && (tipo === 'nxm' || tipo === 'pack')) {
+    throw new Error('Las ofertas "llevás N pagás M" y de pack solo sirven para productos que se venden por unidad.');
+  }
+
+  const n = aNumeroONull(cantidad_minima);
+  const m = aNumeroONull(cantidad_paga);
+  const v = aNumeroONull(valor);
+  const datos = { cantidad_minima: null, cantidad_paga: null, valor: null };
+
+  if (tipo === 'precio') {
+    if (v === null || Number.isNaN(v) || v <= 0) throw new Error('El precio de oferta debe ser mayor a 0');
+    if (v >= producto.precio) {
+      throw new Error(`El precio de oferta tiene que ser menor al precio actual (${fmtMonto(producto.precio)})`);
+    }
+    datos.valor = redondear(v);
+  }
+
+  if (tipo === 'nxm') {
+    if (!Number.isInteger(n) || n < 2) throw new Error('"Llevás" tiene que ser un número entero de 2 o más');
+    if (!Number.isInteger(m) || m < 1 || m >= n) {
+      throw new Error('"Pagás" tiene que ser un número entero menor que "llevás" (por ejemplo, llevás 3 y pagás 2)');
+    }
+    datos.cantidad_minima = n;
+    datos.cantidad_paga = m;
+  }
+
+  if (tipo === 'pack') {
+    if (!Number.isInteger(n) || n < 2) throw new Error('La cantidad del pack tiene que ser un número entero de 2 o más');
+    if (v === null || Number.isNaN(v) || v <= 0) throw new Error('El precio del pack debe ser mayor a 0');
+    if (v >= n * producto.precio) {
+      throw new Error(`El pack tiene que costar menos que comprar ${n} sueltos (${fmtMonto(n * producto.precio)})`);
+    }
+    datos.cantidad_minima = n;
+    datos.valor = redondear(v);
+  }
+
+  if (tipo === 'porcentaje') {
+    if (v === null || Number.isNaN(v) || v <= 0 || v >= 100) throw new Error('El descuento tiene que estar entre 0 y 100%');
+    if (n !== null && (Number.isNaN(n) || n <= 0)) throw new Error('La cantidad mínima debe ser mayor a 0 (o dejala vacía)');
+    datos.cantidad_minima = n;
+    datos.valor = redondear(v);
+  }
+
+  const reFecha = /^\d{4}-\d{2}-\d{2}$/;
+  const desde = fecha_desde ? String(fecha_desde) : null;
+  const hasta = fecha_hasta ? String(fecha_hasta) : null;
+  if (desde && !reFecha.test(desde)) throw new Error('La fecha de inicio no es válida');
+  if (hasta && !reFecha.test(hasta)) throw new Error('La fecha de fin no es válida');
+  if (desde && hasta && desde > hasta) throw new Error('La fecha de fin no puede ser anterior a la de inicio');
+
+  const nombreFinal = (nombre || '').trim() || describirPromocion({ tipo, ...datos });
+
+  return { producto_id, tipo, nombre: nombreFinal, ...datos, fecha_desde: desde, fecha_hasta: hasta };
+}
+
+function crearPromocion(entrada) {
+  const p = normalizarPromocion(entrada);
+  db.run(
+    `INSERT INTO promociones (nombre, producto_id, tipo, cantidad_minima, cantidad_paga, valor, fecha_desde, fecha_hasta, activa)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+    [p.nombre, p.producto_id, p.tipo, p.cantidad_minima, p.cantidad_paga, p.valor, p.fecha_desde, p.fecha_hasta]
+  );
+  const idStmt = db.prepare('SELECT last_insert_rowid() as id');
+  idStmt.step();
+  const id = idStmt.getAsObject().id;
+  idStmt.free();
+  save();
+  return { success: true, id };
+}
+
+function actualizarPromocion(entrada) {
+  const p = normalizarPromocion(entrada);
+  db.run(
+    `UPDATE promociones SET nombre = ?, producto_id = ?, tipo = ?, cantidad_minima = ?, cantidad_paga = ?, valor = ?,
+       fecha_desde = ?, fecha_hasta = ?
+     WHERE id = ?`,
+    [p.nombre, p.producto_id, p.tipo, p.cantidad_minima, p.cantidad_paga, p.valor, p.fecha_desde, p.fecha_hasta, entrada.id]
+  );
+  save();
+  return { success: true };
+}
+
+function cambiarEstadoPromocion({ id, activa } = {}) {
+  db.run('UPDATE promociones SET activa = ? WHERE id = ?', [activa ? 1 : 0, id]);
+  save();
+  return { success: true };
+}
+
+// Elimina la promoción. Las ventas ya hechas conservan su descuento y el nombre de la oferta.
+function eliminarPromocion(id) {
+  db.run('DELETE FROM promociones WHERE id = ?', [id]);
+  save();
+  return { success: true };
+}
+
+// Cuánto se descuenta si se llevan `cantidad` unidades a `precio` cada una con la promoción p
+function descuentoDePromocion(p, cantidad, precio) {
+  let d = 0;
+  if (p.tipo === 'precio') {
+    if (precio > p.valor) d = cantidad * (precio - p.valor);
+  } else if (p.tipo === 'nxm') {
+    const grupos = Math.floor(cantidad / p.cantidad_minima);
+    d = grupos * (p.cantidad_minima - p.cantidad_paga) * precio;
+  } else if (p.tipo === 'pack') {
+    const grupos = Math.floor(cantidad / p.cantidad_minima);
+    const ahorroPorPack = p.cantidad_minima * precio - p.valor;
+    if (ahorroPorPack > 0) d = grupos * ahorroPorPack;
+  } else if (p.tipo === 'porcentaje') {
+    if (cantidad >= (p.cantidad_minima || 0)) d = cantidad * precio * (p.valor / 100);
+  }
+  return redondear(Math.max(0, d));
+}
+
+// Para cada ítem devuelve { descuento, promocion_id, promocion_nombre }.
+// Si un producto tiene varias ofertas vigentes se aplica solo la que más descuenta.
+// Si el mismo producto aparece en varias líneas, el descuento se calcula sobre el total y va en la primera.
+function calcularDescuentos(items) {
+  const vigentes = promocionesVigentes();
+  const resultado = items.map(() => ({ descuento: 0, promocion_id: null, promocion_nombre: null }));
+  const procesados = new Set();
+
+  items.forEach((item, idx) => {
+    if (procesados.has(item.producto_id)) return;
+    procesados.add(item.producto_id);
+
+    const cantidadTotal = items
+      .filter((i) => i.producto_id === item.producto_id)
+      .reduce((s, i) => s + Number(i.cantidad), 0);
+
+    let mejor = null;
+    for (const p of vigentes.filter((x) => x.producto_id === item.producto_id)) {
+      const d = descuentoDePromocion(p, cantidadTotal, Number(item.precio_unitario));
+      if (d > 0 && (!mejor || d > mejor.descuento)) {
+        mejor = { descuento: d, promocion_id: p.id, promocion_nombre: p.nombre };
+      }
+    }
+    if (mejor) resultado[idx] = mejor;
+  });
+
+  return resultado;
+}
+
+function calcularDescuentosCarrito({ items } = {}) {
+  const lista = calcularDescuentos(items || []);
+  const descuentoTotal = redondear(lista.reduce((s, d) => s + d.descuento, 0));
+  return { items: lista, descuentoTotal };
+}
+
 // ============ VENTAS ============
 
 const METODOS_PAGO = ['efectivo', 'qr', 'fiado'];
@@ -739,7 +984,11 @@ function crearVenta({ items, metodo_pago, usuario_id, cliente_id }) {
     productosInfo[item.producto_id] = row;
   }
 
-  const total = items.reduce((s, it) => s + it.precio_unitario * it.cantidad, 0);
+  // Promociones: se calculan acá, no se confía en lo que mande la pantalla
+  const descuentos = calcularDescuentos(items);
+  const descuentoTotal = redondear(descuentos.reduce((s, d) => s + d.descuento, 0));
+  const subtotal = items.reduce((s, it) => s + it.precio_unitario * it.cantidad, 0);
+  const total = redondear(subtotal - descuentoTotal);
 
   // Validaciones de fiado
   let clienteVenta = null;
@@ -769,26 +1018,27 @@ function crearVenta({ items, metodo_pago, usuario_id, cliente_id }) {
     const ventaId = idStmt.getAsObject().id;
     idStmt.free();
 
-    for (const item of items) {
+    items.forEach((item, idx) => {
       const costoUnitario = productosInfo[item.producto_id].costo;
       db.run(
-        'INSERT INTO venta_items (venta_id, producto_id, cantidad, precio_unitario, costo_unitario) VALUES (?, ?, ?, ?, ?)',
-        [ventaId, item.producto_id, item.cantidad, item.precio_unitario, costoUnitario]
+        `INSERT INTO venta_items (venta_id, producto_id, cantidad, precio_unitario, costo_unitario, descuento, promocion_nombre)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [ventaId, item.producto_id, item.cantidad, item.precio_unitario, costoUnitario, descuentos[idx].descuento, descuentos[idx].promocion_nombre]
       );
       db.run('UPDATE productos SET stock = stock - ? WHERE id = ?', [item.cantidad, item.producto_id]);
-    }
+    });
 
     if (clienteVenta) {
       db.run(
         `INSERT INTO cuenta_corriente (cliente_id, tipo, monto, fecha, venta_id, usuario_id)
          VALUES (?, 'cargo', ?, ?, ?, ?)`,
-        [clienteVenta.id, redondear(total), fecha, ventaId, usuario_id || null]
+        [clienteVenta.id, total, fecha, ventaId, usuario_id || null]
       );
     }
 
     db.run('COMMIT');
     save();
-    return { success: true, ventaId, total };
+    return { success: true, ventaId, total, descuentoTotal };
   } catch (err) {
     db.run('ROLLBACK');
     throw err;
@@ -834,7 +1084,7 @@ function detalleVenta(venta_id) {
 // ============ CAJA (apertura, movimientos, cierre) ============
 
 // En ventas: 'qr' = transferencia, 'fiado' = a cuenta corriente (no entra plata),
-// cualquier otro valor se toma como efectivo.
+// cualquier otro valor se toma como efectivo. ventas.total ya viene con las promociones aplicadas.
 
 function fechaLocalStr(fecha) {
   const d = new Date(fecha);
@@ -1074,8 +1324,9 @@ function resumenVentas({ desde, hasta }) {
   const base = stmt.getAsObject();
   stmt.free();
 
+  // La ganancia descuenta las promociones aplicadas
   const stmtGanancia = db.prepare(`
-    SELECT COALESCE(SUM((vi.precio_unitario - COALESCE(vi.costo_unitario, 0)) * vi.cantidad), 0) as ganancia
+    SELECT COALESCE(SUM((vi.precio_unitario - COALESCE(vi.costo_unitario, 0)) * vi.cantidad - COALESCE(vi.descuento, 0)), 0) as ganancia
     FROM venta_items vi
     JOIN ventas v ON v.id = vi.venta_id
     WHERE v.fecha BETWEEN ? AND ?
@@ -1123,7 +1374,8 @@ function compararPeriodos({ desde, hasta, desdeAnterior, hastaAnterior }) {
 
 function productosMasVendidos({ desde, hasta, limite = 10 }) {
   const stmt = db.prepare(`
-    SELECT p.id, p.nombre, p.unidad, SUM(vi.cantidad) as cantidad_vendida, SUM(vi.cantidad * vi.precio_unitario) as total_vendido
+    SELECT p.id, p.nombre, p.unidad, SUM(vi.cantidad) as cantidad_vendida,
+           SUM(vi.cantidad * vi.precio_unitario - COALESCE(vi.descuento, 0)) as total_vendido
     FROM venta_items vi
     JOIN ventas v ON v.id = vi.venta_id
     JOIN productos p ON p.id = vi.producto_id
@@ -1354,6 +1606,8 @@ module.exports = {
   ajustarStock, productosStockBajo,
   listarClientes, obtenerCliente, crearCliente, actualizarCliente, eliminarCliente,
   estadoCuenta, registrarPagoCliente, reporteSaldos,
+  listarPromociones, promocionesVigentes, crearPromocion, actualizarPromocion,
+  cambiarEstadoPromocion, eliminarPromocion, calcularDescuentosCarrito,
   crearVenta, listarVentas, detalleVenta,
   cajaActual, ultimoCierre, abrirCaja, resumenCaja, registrarMovimientoCaja, listarMovimientosCaja, cerrarCaja, listarCierres,
   resumenVentas, productosMasVendidos, ventasPorDia, compararPeriodos,

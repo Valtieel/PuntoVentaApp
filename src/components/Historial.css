@@ -261,3 +261,14 @@
   font-size: 13px;
   color: var(--muted);
 }
+
+.hist-detalle-oferta {
+  margin: -2px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1B6B53;
+}
+
+[data-theme='dark'] .hist-detalle-oferta {
+  color: #5FD3A8;
+}

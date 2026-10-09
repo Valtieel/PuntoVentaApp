@@ -211,15 +211,22 @@ function Historial() {
                               <span className="hist-detalle-loading">Cargando...</span>
                             ) : (
                               detalle[v.id].map((item) => (
-                                <div key={item.id} className="hist-detalle-item">
-                                  <span className="hist-detalle-nombre">{item.producto_nombre}</span>
-                                  <span className="hist-detalle-cantidad">
-                                    {formatearNumero(item.cantidad)} × {formatearPrecio(item.precio_unitario)}
-                                  </span>
-                                  <span className="hist-detalle-subtotal">
-                                    {formatearPrecio(item.cantidad * item.precio_unitario)}
-                                  </span>
-                                </div>
+                                <Fragment key={item.id}>
+                                  <div className="hist-detalle-item">
+                                    <span className="hist-detalle-nombre">{item.producto_nombre}</span>
+                                    <span className="hist-detalle-cantidad">
+                                      {formatearNumero(item.cantidad)} × {formatearPrecio(item.precio_unitario)}
+                                    </span>
+                                    <span className="hist-detalle-subtotal">
+                                      {formatearPrecio(item.cantidad * item.precio_unitario - (item.descuento || 0))}
+                                    </span>
+                                  </div>
+                                  {item.descuento > 0 && (
+                                    <div className="hist-detalle-oferta">
+                                      Oferta {item.promocion_nombre || ''}: − {formatearPrecio(item.descuento)} (ya descontado)
+                                    </div>
+                                  )}
+                                </Fragment>
                               ))
                             )}
                           </div>

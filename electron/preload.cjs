@@ -37,6 +37,15 @@ contextBridge.exposeInMainWorld('api', {
     registrarPago: (data) => ipcRenderer.invoke('clientes:registrarPago', data),
     saldos: () => ipcRenderer.invoke('clientes:saldos'),
   },
+  promociones: {
+    listar: () => ipcRenderer.invoke('promociones:listar'),
+    vigentes: () => ipcRenderer.invoke('promociones:vigentes'),
+    crear: (data) => ipcRenderer.invoke('promociones:crear', data),
+    actualizar: (data) => ipcRenderer.invoke('promociones:actualizar', data),
+    cambiarEstado: (id, activa) => ipcRenderer.invoke('promociones:estado', { id, activa }),
+    eliminar: (id) => ipcRenderer.invoke('promociones:eliminar', id),
+    calcular: (data) => ipcRenderer.invoke('promociones:calcular', data),
+  },
   ventas: {
     crear: (data) => ipcRenderer.invoke('ventas:crear', data),
     listar: (rango) => ipcRenderer.invoke('ventas:listar', rango),
