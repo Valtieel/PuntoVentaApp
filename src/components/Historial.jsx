@@ -10,6 +10,18 @@ function formatearNumero(n) {
   return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 3 });
 }
 
+// Peso: gramos si es menos de 1 kg, kilos si es más
+function textoPeso(kg) {
+  if (kg < 1) return `${Math.round(kg * 1000)} g`;
+  return `${formatearNumero(kg)} kg`;
+}
+
+// El ajuste va con centavos, porque suele ser de unos pocos pesos
+function formatearAjuste(n) {
+  const texto = Math.abs(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  return `${n < 0 ? '−' : '+'} $ ${texto}`;
+}
+
 function formatearFechaHora(iso) {
   const d = new Date(iso);
   const fecha = d.toLocaleDateString('es-AR');
@@ -210,24 +222,38 @@ function Historial() {
                             {!detalle[v.id] ? (
                               <span className="hist-detalle-loading">Cargando...</span>
                             ) : (
-                              detalle[v.id].map((item) => (
-                                <Fragment key={item.id}>
-                                  <div className="hist-detalle-item">
-                                    <span className="hist-detalle-nombre">{item.producto_nombre}</span>
-                                    <span className="hist-detalle-cantidad">
-                                      {formatearNumero(item.cantidad)} × {formatearPrecio(item.precio_unitario)}
-                                    </span>
-                                    <span className="hist-detalle-subtotal">
-                                      {formatearPrecio(item.cantidad * item.precio_unitario - (item.descuento || 0))}
-                                    </span>
-                                  </div>
-                                  {item.descuento > 0 && (
-                                    <div className="hist-detalle-oferta">
-                                      Oferta {item.promocion_nombre || ''}: − {formatearPrecio(item.descuento)} (ya descontado)
+                              detalle[v.id].map((item) => {
+                                // Por kg: si el backend no mandó la unidad, se supone kg cuando la cantidad tiene decimales
+                                const esKg = item.producto_unidad
+                                  ? item.producto_unidad === 'kg'
+                                  : !Number.isInteger(item.cantidad);
+                                const ajuste = item.ajuste || 0;
+                                const subtotal =
+                                  item.cantidad * item.precio_unitario - (item.descuento || 0) + ajuste;
+                                return (
+                                  <Fragment key={item.id}>
+                                    <div className="hist-detalle-item">
+                                      <span className="hist-detalle-nombre">{item.producto_nombre}</span>
+                                      <span className="hist-detalle-cantidad">
+                                        {esKg
+                                          ? `${textoPeso(item.cantidad)} × ${formatearPrecio(item.precio_unitario)}/kg`
+                                          : `${formatearNumero(item.cantidad)} × ${formatearPrecio(item.precio_unitario)}`}
+                                      </span>
+                                      <span className="hist-detalle-subtotal">{formatearPrecio(subtotal)}</span>
                                     </div>
-                                  )}
-                                </Fragment>
-                              ))
+                                    {item.descuento > 0 && (
+                                      <div className="hist-detalle-oferta">
+                                        Oferta {item.promocion_nombre || ''}: − {formatearPrecio(item.descuento)} (ya descontado)
+                                      </div>
+                                    )}
+                                    {Math.abs(ajuste) >= 0.005 && (
+                                      <div className="hist-detalle-ajuste">
+                                        Ajuste por redondeo del peso: {formatearAjuste(ajuste)} (ya incluido)
+                                      </div>
+                                    )}
+                                  </Fragment>
+                                );
+                              })
                             )}
                           </div>
                         </td>

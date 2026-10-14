@@ -1,6 +1,15 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webFrame } = require('electron');
 
 contextBridge.exposeInMainWorld('api', {
+  ventana: {
+    setZoom: (factor) => {
+      try {
+        webFrame.setZoomFactor(Number(factor) || 1);
+      } catch (e) {
+        // Si no se puede, la app queda en el tamaño normal
+      }
+    },
+  },
   config: {
     obtener: (clave) => ipcRenderer.invoke('config:obtener', clave),
     guardar: (clave, valor) => ipcRenderer.invoke('config:guardar', { clave, valor }),
@@ -22,6 +31,7 @@ contextBridge.exposeInMainWorld('api', {
     eliminar: (id) => ipcRenderer.invoke('productos:eliminar', id),
     actualizarPreciosPorcentaje: (data) => ipcRenderer.invoke('productos:actualizarPreciosPorcentaje', data),
     porVencer: (params) => ipcRenderer.invoke('productos:porVencer', params),
+    pesoPorImporte: (data) => ipcRenderer.invoke('productos:pesoPorImporte', data),
   },
   stock: {
     ajustar: (data) => ipcRenderer.invoke('stock:ajustar', data),

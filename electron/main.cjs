@@ -214,6 +214,7 @@ ipcMain.handle('productos:actualizar', envolver((e, producto) => db.actualizarPr
 ipcMain.handle('productos:eliminar', envolver((e, id) => db.eliminarProducto(id)));
 ipcMain.handle('productos:actualizarPreciosPorcentaje', envolver((e, data) => db.actualizarPreciosPorPorcentaje(data)));
 ipcMain.handle('productos:porVencer', (e, params) => db.productosPorVencer(params));
+ipcMain.handle('productos:pesoPorImporte', envolver((e, data) => db.calcularPesoPorImporte(data)));
 
 // --- STOCK ---
 ipcMain.handle('stock:ajustar', envolver((e, data) => db.ajustarStock(data)));

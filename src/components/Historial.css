@@ -272,3 +272,10 @@
 [data-theme='dark'] .hist-detalle-oferta {
   color: #5FD3A8;
 }
+
+.hist-detalle-ajuste {
+  margin: -2px 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}

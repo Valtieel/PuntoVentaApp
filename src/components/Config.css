@@ -1,13 +1,14 @@
 .cfg-root {
-  padding: 28px;
   height: 100%;
-  overflow: auto;
+  padding: 28px 28px 0;
   display: flex;
   flex-direction: column;
   gap: 18px;
+  overflow: hidden;
 }
 
 .cfg-header {
+  flex: none;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -18,7 +19,181 @@
   font-weight: 700;
 }
 
+/* --- Menú de secciones a la izquierda + contenido a la derecha --- */
+
+.cfg-layout {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 24px;
+}
+
+.cfg-nav {
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.cfg-nav-btn {
+  height: 48px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cfg-nav-btn:hover {
+  background: var(--surface2);
+}
+
+.cfg-nav-btn.active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.cfg-contenido {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 4px 40px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Nada se achica: si no entra, el contenido scrollea */
+.cfg-contenido > * {
+  flex-shrink: 0;
+}
+
+.cfg-seccion-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cfg-section-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.cfg-section-desc {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+/* --- Tarjetas de opciones (aspecto, lector, respaldos) --- */
+
+.cfg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 20px;
+  width: 100%;
+  max-width: 900px;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.cfg-opcion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.cfg-opcion + .cfg-opcion {
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+}
+
+.cfg-opcion-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cfg-opcion-titulo {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.cfg-opcion-hint {
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.cfg-seg {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 3), 1fr);
+  gap: 4px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--surface2);
+}
+
+.cfg-seg button {
+  height: 42px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cfg-seg button.active {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+/* Interruptor: el span .switch vive en App.css y necesita ser un bloque para tomar su tamaño */
+.cfg-switch {
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cfg-switch .switch {
+  display: block;
+  flex: none;
+}
+
+.cfg-switch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 14px;
+}
+
+/* --- Respaldos --- */
+
 .cfg-backup-actions {
+  flex: none;
   display: flex;
   gap: 10px;
 }
@@ -35,6 +210,7 @@
   color: var(--text);
   font-size: 15px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -42,21 +218,15 @@
   background: var(--surface2);
 }
 
-.cfg-section-title {
-  font-size: 18px;
-  font-weight: 700;
-}
+/* --- Usuarios: tabla y formulario --- */
 
 .cfg-grid {
-  flex: 1;
-  min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: 16px;
   align-items: start;
+  max-width: 1100px;
 }
-
-/* --- Tabla de usuarios --- */
 
 .cfg-users-table-wrap {
   border-radius: 14px;
@@ -154,8 +324,6 @@
   background: var(--danger-soft);
   color: var(--danger);
 }
-
-/* --- Form de usuario --- */
 
 .cfg-form-card {
   display: flex;
@@ -285,20 +453,52 @@
   color: var(--text);
 }
 
+/* --- Datos del negocio --- */
+
 .cfg-negocio-card {
   display: flex;
   flex-direction: column;
   gap: 16px;
   padding: 20px;
-  margin-bottom: 8px;
+  width: 100%;
+  max-width: 900px;
   border-radius: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
-  max-width: 700px;
 }
 
 .cfg-negocio-fields {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 16px;
+}
+
+/* --- Pantallas angostas (o con letra muy grande) --- */
+
+@media (max-width: 1100px) {
+  .cfg-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .cfg-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .cfg-nav {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .cfg-negocio-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .cfg-opcion {
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }

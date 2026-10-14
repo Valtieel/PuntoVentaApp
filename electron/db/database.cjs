@@ -33,6 +33,7 @@ async function init() {
     migrarVentasCliente();
     migrarCajasFiado();
     migrarVentaItemsDescuento();
+    migrarVentaItemsAjuste();
     save();
     guardarConfig('version_app', app.getVersion());
   } else {
@@ -49,6 +50,7 @@ async function init() {
     migrarVentasCliente();
     migrarCajasFiado();
     migrarVentaItemsDescuento();
+    migrarVentaItemsAjuste();
     save();
     guardarConfig('version_app', app.getVersion());
   }
@@ -328,6 +330,15 @@ function migrarVentaItemsDescuento() {
   }
   if (!columnaExiste('venta_items', 'promocion_nombre')) {
     db.run('ALTER TABLE venta_items ADD COLUMN promocion_nombre TEXT');
+  }
+}
+
+// ajuste: diferencia (en pesos) entre el cálculo exacto de la línea (precio × cantidad − descuento)
+// y lo que realmente se cobró. Aparece en los productos por kg: el peso se redondea a gramos
+// y el importe pedido por el cliente se cobra tal cual. Total de la línea = precio × cantidad − descuento + ajuste.
+function migrarVentaItemsAjuste() {
+  if (!columnaExiste('venta_items', 'ajuste')) {
+    db.run('ALTER TABLE venta_items ADD COLUMN ajuste REAL NOT NULL DEFAULT 0');
   }
 }
 
@@ -923,39 +934,195 @@ function descuentoDePromocion(p, cantidad, precio) {
   return redondear(Math.max(0, d));
 }
 
-// Para cada ítem devuelve { descuento, promocion_id, promocion_nombre }.
-// Si un producto tiene varias ofertas vigentes se aplica solo la que más descuenta.
-// Si el mismo producto aparece en varias líneas, el descuento se calcula sobre el total y va en la primera.
-function calcularDescuentos(items) {
-  const vigentes = promocionesVigentes();
-  const resultado = items.map(() => ({ descuento: 0, promocion_id: null, promocion_nombre: null }));
-  const procesados = new Set();
-
-  items.forEach((item, idx) => {
-    if (procesados.has(item.producto_id)) return;
-    procesados.add(item.producto_id);
-
-    const cantidadTotal = items
-      .filter((i) => i.producto_id === item.producto_id)
-      .reduce((s, i) => s + Number(i.cantidad), 0);
-
-    let mejor = null;
-    for (const p of vigentes.filter((x) => x.producto_id === item.producto_id)) {
-      const d = descuentoDePromocion(p, cantidadTotal, Number(item.precio_unitario));
-      if (d > 0 && (!mejor || d > mejor.descuento)) {
-        mejor = { descuento: d, promocion_id: p.id, promocion_nombre: p.nombre };
-      }
+// De varias ofertas vigentes de un mismo producto, devuelve la que más descuenta (o null)
+function mejorPromocion(promos, cantidad, precio) {
+  let mejor = null;
+  for (const p of promos) {
+    const d = descuentoDePromocion(p, cantidad, precio);
+    if (d > 0 && (!mejor || d > mejor.descuento)) {
+      mejor = { descuento: d, promocion_id: p.id, promocion_nombre: p.nombre };
     }
-    if (mejor) resultado[idx] = mejor;
-  });
-
-  return resultado;
+  }
+  return mejor;
 }
 
+// ============ LÍNEAS DE VENTA (peso, importe y ofertas) ============
+// Toda la cuenta de una línea vive acá, y la usan tanto el carrito (calcularDescuentosCarrito)
+// como el cobro (crearVenta), para que la pantalla y la venta guardada den siempre lo mismo.
+//
+// Total de una línea = precio_unitario × cantidad − descuento + ajuste
+//
+// - Productos por unidad: como siempre. Si el mismo producto está en varias líneas, la oferta
+//   se calcula sobre el total y el descuento va en la primera.
+// - Productos por kg: cada línea es una pesada. El peso se redondea a gramos (3 decimales).
+//     · Pedido por cantidad: el total se redondea al peso entero (la diferencia va en `ajuste`).
+//     · Pedido por importe ({ importe }): el backend calcula el peso y se cobra EXACTAMENTE
+//       el importe pedido (la diferencia por el redondeo del peso va en `ajuste`).
+
+function redondear3(n) {
+  return Math.round((Number(n) || 0) * 1000) / 1000;
+}
+
+function tieneImporte(item) {
+  return item.importe !== undefined && item.importe !== null && item.importe !== '';
+}
+
+// El importe se pide en pesos enteros (sin centavos)
+function validarImporte(importe) {
+  const n = Number(importe);
+  if (importe === '' || importe === null || importe === undefined || Number.isNaN(n)) {
+    throw new Error('Ingresá el importe');
+  }
+  if (!Number.isInteger(n)) throw new Error('El importe tiene que ser en pesos enteros (sin centavos)');
+  if (n < 1) throw new Error('El importe tiene que ser de $ 1 o más');
+  return n;
+}
+
+// Dado un importe, calcula cuánto pesa y arma la línea. Si hay ofertas de tipo precio o porcentaje,
+// el peso se calcula con el precio ya rebajado (la oferta que más peso le da al cliente).
+function resolverImporte(producto, importe, promosDelProducto) {
+  const precio = Number(producto.precio);
+
+  let mejor = { peso: redondear3(importe / precio), promo: null };
+  for (const p of promosDelProducto) {
+    if (p.tipo !== 'precio' && p.tipo !== 'porcentaje') continue;
+    const precioEfectivo = p.tipo === 'precio' ? Number(p.valor) : precio * (1 - Number(p.valor) / 100);
+    if (!(precioEfectivo > 0 && precioEfectivo < precio)) continue;
+
+    const peso = redondear3(importe / precioEfectivo);
+    // Si la oferta tiene cantidad mínima y no se llega, no aplica
+    if (descuentoDePromocion(p, peso, precio) <= 0) continue;
+    if (peso > mejor.peso) mejor = { peso, promo: p };
+  }
+
+  if (mejor.peso < 0.001) throw new Error('El importe es muy chico para ese precio (menos de 1 g)');
+
+  const peso = mejor.peso;
+  const descuento = mejor.promo ? descuentoDePromocion(mejor.promo, peso, precio) : 0;
+  const neto = redondear(redondear(precio * peso) - descuento);
+
+  return {
+    cantidad: peso,
+    precio_unitario: precio,
+    descuento,
+    promocion_id: mejor.promo ? mejor.promo.id : null,
+    promocion_nombre: mejor.promo ? mejor.promo.nombre : null,
+    ajuste: redondear(importe - neto),
+    total: importe,
+  };
+}
+
+// Devuelve una línea resuelta por cada ítem (mismo orden) y los productos involucrados.
+function resolverLineas(items) {
+  const vigentes = promocionesVigentes();
+  const promosDe = (id) => vigentes.filter((x) => x.producto_id === id);
+  const productos = {};
+
+  const lineas = items.map((item) => {
+    if (!productos[item.producto_id]) {
+      const p = obtenerProducto(item.producto_id);
+      if (!p) throw new Error(`Producto ${item.producto_id} no existe`);
+      productos[item.producto_id] = p;
+    }
+    return {
+      producto_id: item.producto_id,
+      cantidad: Number(item.cantidad),
+      precio_unitario: Number(item.precio_unitario),
+      descuento: 0,
+      promocion_id: null,
+      promocion_nombre: null,
+      ajuste: 0,
+      total: 0,
+    };
+  });
+
+  const gruposUnidad = new Map(); // producto_id -> índices de sus líneas
+
+  items.forEach((item, idx) => {
+    const producto = productos[item.producto_id];
+    const linea = lineas[idx];
+
+    if (producto.unidad === 'kg') {
+      if (tieneImporte(item)) {
+        Object.assign(linea, resolverImporte(producto, validarImporte(item.importe), promosDe(producto.id)));
+      } else {
+        const cantidad = redondear3(item.cantidad);
+        if (!(cantidad >= 0.001)) {
+          throw new Error(`La cantidad de "${producto.nombre}" no es válida (mínimo 1 g)`);
+        }
+        const precio = Number(item.precio_unitario);
+        const mejor = mejorPromocion(promosDe(producto.id), cantidad, precio);
+        const descuento = mejor ? mejor.descuento : 0;
+        const neto = redondear(redondear(precio * cantidad) - descuento);
+        const total = Math.round(neto);
+        Object.assign(linea, {
+          cantidad,
+          precio_unitario: precio,
+          descuento,
+          promocion_id: mejor ? mejor.promocion_id : null,
+          promocion_nombre: mejor ? mejor.promocion_nombre : null,
+          ajuste: redondear(total - neto),
+          total,
+        });
+      }
+    } else {
+      if (tieneImporte(item)) {
+        throw new Error(`"${producto.nombre}" se vende por unidad: no se puede vender por importe`);
+      }
+      if (!gruposUnidad.has(item.producto_id)) gruposUnidad.set(item.producto_id, []);
+      gruposUnidad.get(item.producto_id).push(idx);
+    }
+  });
+
+  for (const [productoId, indices] of gruposUnidad) {
+    const cantidadTotal = indices.reduce((s, i) => s + lineas[i].cantidad, 0);
+    const primera = lineas[indices[0]];
+    const mejor = mejorPromocion(promosDe(productoId), cantidadTotal, primera.precio_unitario);
+    if (mejor) {
+      primera.descuento = mejor.descuento;
+      primera.promocion_id = mejor.promocion_id;
+      primera.promocion_nombre = mejor.promocion_nombre;
+    }
+    for (const i of indices) {
+      lineas[i].total = redondear(lineas[i].precio_unitario * lineas[i].cantidad - lineas[i].descuento);
+    }
+  }
+
+  return { lineas, productos };
+}
+
+// Para el carrito de la pantalla: cada ítem devuelve su línea ya resuelta
+// ({ cantidad, precio_unitario, descuento, promocion_id, promocion_nombre, ajuste, total }).
 function calcularDescuentosCarrito({ items } = {}) {
-  const lista = calcularDescuentos(items || []);
-  const descuentoTotal = redondear(lista.reduce((s, d) => s + d.descuento, 0));
-  return { items: lista, descuentoTotal };
+  const lista = items || [];
+  if (lista.length === 0) return { items: [], descuentoTotal: 0, total: 0 };
+  const { lineas } = resolverLineas(lista);
+  const descuentoTotal = redondear(lineas.reduce((s, l) => s + l.descuento, 0));
+  const total = redondear(lineas.reduce((s, l) => s + l.total, 0));
+  return { items: lineas, descuentoTotal, total };
+}
+
+// "Dame 2000 de queso": cuánto pesa y cuánto sale, sin registrar ninguna venta.
+function calcularPesoPorImporte({ producto_id, importe } = {}) {
+  const producto = obtenerProducto(producto_id);
+  if (!producto) throw new Error('Producto no encontrado');
+  if (producto.unidad !== 'kg') throw new Error('Solo los productos por kg se pueden pedir por importe');
+
+  const imp = validarImporte(importe);
+  const promos = promocionesVigentes().filter((p) => p.producto_id === producto.id);
+  const r = resolverImporte(producto, imp, promos);
+
+  return {
+    producto_id: producto.id,
+    nombre: producto.nombre,
+    cantidad: r.cantidad,
+    gramos: Math.round(r.cantidad * 1000),
+    precio_lista: producto.precio,
+    descuento: r.descuento,
+    promocion_nombre: r.promocion_nombre,
+    ajuste: r.ajuste,
+    total: r.total,
+  };
 }
 
 // ============ VENTAS ============
@@ -968,27 +1135,21 @@ function crearVenta({ items, metodo_pago, usuario_id, cliente_id }) {
 
   if (!cajaActual()) throw new Error('Tenés que abrir la caja antes de vender');
 
-  const productosInfo = {};
-  for (const item of items) {
-    const stmt = db.prepare('SELECT stock, nombre, costo FROM productos WHERE id = ?');
-    stmt.bind([item.producto_id]);
-    if (!stmt.step()) {
-      stmt.free();
-      throw new Error(`Producto ${item.producto_id} no existe`);
+  // Pesos, importes y promociones se calculan acá, no se confía en lo que mande la pantalla
+  const { lineas, productos } = resolverLineas(items);
+
+  // Stock: se suma lo pedido por producto (puede haber varias pesadas del mismo producto)
+  const pedido = {};
+  for (const l of lineas) pedido[l.producto_id] = (pedido[l.producto_id] || 0) + l.cantidad;
+  for (const id of Object.keys(pedido)) {
+    const p = productos[id];
+    if (p.stock - pedido[id] < -0.0005) {
+      throw new Error(`Stock insuficiente para "${p.nombre}" (hay ${p.stock})`);
     }
-    const row = stmt.getAsObject();
-    stmt.free();
-    if (row.stock < item.cantidad) {
-      throw new Error(`Stock insuficiente para "${row.nombre}" (hay ${row.stock})`);
-    }
-    productosInfo[item.producto_id] = row;
   }
 
-  // Promociones: se calculan acá, no se confía en lo que mande la pantalla
-  const descuentos = calcularDescuentos(items);
-  const descuentoTotal = redondear(descuentos.reduce((s, d) => s + d.descuento, 0));
-  const subtotal = items.reduce((s, it) => s + it.precio_unitario * it.cantidad, 0);
-  const total = redondear(subtotal - descuentoTotal);
+  const descuentoTotal = redondear(lineas.reduce((s, l) => s + l.descuento, 0));
+  const total = redondear(lineas.reduce((s, l) => s + l.total, 0));
 
   // Validaciones de fiado
   let clienteVenta = null;
@@ -1018,15 +1179,15 @@ function crearVenta({ items, metodo_pago, usuario_id, cliente_id }) {
     const ventaId = idStmt.getAsObject().id;
     idStmt.free();
 
-    items.forEach((item, idx) => {
-      const costoUnitario = productosInfo[item.producto_id].costo;
+    for (const l of lineas) {
+      const costoUnitario = productos[l.producto_id].costo;
       db.run(
-        `INSERT INTO venta_items (venta_id, producto_id, cantidad, precio_unitario, costo_unitario, descuento, promocion_nombre)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [ventaId, item.producto_id, item.cantidad, item.precio_unitario, costoUnitario, descuentos[idx].descuento, descuentos[idx].promocion_nombre]
+        `INSERT INTO venta_items (venta_id, producto_id, cantidad, precio_unitario, costo_unitario, descuento, promocion_nombre, ajuste)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [ventaId, l.producto_id, l.cantidad, l.precio_unitario, costoUnitario, l.descuento, l.promocion_nombre, l.ajuste]
       );
-      db.run('UPDATE productos SET stock = stock - ? WHERE id = ?', [item.cantidad, item.producto_id]);
-    });
+      db.run('UPDATE productos SET stock = ROUND(stock - ?, 3) WHERE id = ?', [l.cantidad, l.producto_id]);
+    }
 
     if (clienteVenta) {
       db.run(
@@ -1038,7 +1199,13 @@ function crearVenta({ items, metodo_pago, usuario_id, cliente_id }) {
 
     db.run('COMMIT');
     save();
-    return { success: true, ventaId, total, descuentoTotal };
+    return {
+      success: true,
+      ventaId,
+      total,
+      descuentoTotal,
+      lineas: lineas.map((l) => ({ producto_id: l.producto_id, cantidad: l.cantidad, total: l.total })),
+    };
   } catch (err) {
     db.run('ROLLBACK');
     throw err;
@@ -1069,7 +1236,7 @@ function listarVentas({ desde, hasta } = {}) {
 
 function detalleVenta(venta_id) {
   const stmt = db.prepare(`
-    SELECT vi.*, p.nombre as producto_nombre
+    SELECT vi.*, p.nombre as producto_nombre, p.unidad as producto_unidad
     FROM venta_items vi
     JOIN productos p ON p.id = vi.producto_id
     WHERE vi.venta_id = ?
@@ -1324,9 +1491,9 @@ function resumenVentas({ desde, hasta }) {
   const base = stmt.getAsObject();
   stmt.free();
 
-  // La ganancia descuenta las promociones aplicadas
+  // La ganancia descuenta las promociones aplicadas y suma el ajuste por redondeo de los productos por kg
   const stmtGanancia = db.prepare(`
-    SELECT COALESCE(SUM((vi.precio_unitario - COALESCE(vi.costo_unitario, 0)) * vi.cantidad - COALESCE(vi.descuento, 0)), 0) as ganancia
+    SELECT COALESCE(SUM((vi.precio_unitario - COALESCE(vi.costo_unitario, 0)) * vi.cantidad - COALESCE(vi.descuento, 0) + COALESCE(vi.ajuste, 0)), 0) as ganancia
     FROM venta_items vi
     JOIN ventas v ON v.id = vi.venta_id
     WHERE v.fecha BETWEEN ? AND ?
@@ -1375,7 +1542,7 @@ function compararPeriodos({ desde, hasta, desdeAnterior, hastaAnterior }) {
 function productosMasVendidos({ desde, hasta, limite = 10 }) {
   const stmt = db.prepare(`
     SELECT p.id, p.nombre, p.unidad, SUM(vi.cantidad) as cantidad_vendida,
-           SUM(vi.cantidad * vi.precio_unitario - COALESCE(vi.descuento, 0)) as total_vendido
+           SUM(vi.cantidad * vi.precio_unitario - COALESCE(vi.descuento, 0) + COALESCE(vi.ajuste, 0)) as total_vendido
     FROM venta_items vi
     JOIN ventas v ON v.id = vi.venta_id
     JOIN productos p ON p.id = vi.producto_id
@@ -1602,7 +1769,7 @@ module.exports = {
   obtenerConfig, guardarConfig,
   hayUsuarios, listarUsuarios, crearUsuario, actualizarUsuario, eliminarUsuario, validarPin,
   listarProductos, listarCategorias, buscarProductoPorCodigo, crearProducto, actualizarProducto, eliminarProducto,
-  actualizarPreciosPorPorcentaje, productosPorVencer,
+  actualizarPreciosPorPorcentaje, productosPorVencer, calcularPesoPorImporte,
   ajustarStock, productosStockBajo,
   listarClientes, obtenerCliente, crearCliente, actualizarCliente, eliminarCliente,
   estadoCuenta, registrarPagoCliente, reporteSaldos,

@@ -13,6 +13,7 @@ import Proveedores from './components/Proveedores';
 import Reportes from './components/Reportes';
 import Historial from './components/Historial';
 import Config from './components/Config';
+import { aplicarTamano } from './utils/tamano';
 import './App.css';
 
 const ATAJOS = {
@@ -44,6 +45,11 @@ function App() {
       setNecesitaSetup(!hay);
       setCargandoInicio(false);
     });
+  }, []);
+
+  // Tamaño de letra elegido en Configuración (se aplica desde el arranque, también en el login)
+  useEffect(() => {
+    window.api.config.obtener('tamano_letra').then((v) => aplicarTamano(v));
   }, []);
 
   const recargarCaja = useCallback(() => {
