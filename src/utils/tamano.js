@@ -3,7 +3,6 @@
 export const TAMANOS = [
   { clave: 'normal', nombre: 'Normal', zoom: 1 },
   { clave: 'grande', nombre: 'Grande', zoom: 1.15 },
-  { clave: 'extra', nombre: 'Extra grande', zoom: 1.3 },
 ];
 
 export function aplicarTamano(clave) {

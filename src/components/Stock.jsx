@@ -9,6 +9,11 @@ function formatearNumero(n) {
   return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 }
 
+// Stock y cantidades: los productos por kg se muestran al gramo (hasta 3 decimales), sin ceros de más
+function formatearCantidad(n, unidad) {
+  return Number(n).toLocaleString('es-AR', { maximumFractionDigits: unidad === 'kg' ? 3 : 2 });
+}
+
 function formatearFecha(f) {
   if (!f) return '—';
   const [y, m, d] = f.split('-');
@@ -172,7 +177,7 @@ function Stock() {
                     <span className="stk-stock-cell">
                       {bajo && <span className="stk-badge-bajo">BAJO</span>}
                       <span className={bajo ? 'stk-stock-value low' : 'stk-stock-value'}>
-                        {formatearNumero(p.stock)}
+                        {formatearCantidad(p.stock, p.unidad)}
                         {p.unidad === 'kg' && ' kg'}
                       </span>
                     </span>
@@ -218,17 +223,17 @@ function Stock() {
                   <button onClick={() => cambiarCantidad(ajuste.producto.unidad === 'kg' ? -0.5 : -1)}>−</button>
                   <span className={ajuste.tipo === 'ingreso' ? 'ingreso' : 'egreso'}>
                     {ajuste.tipo === 'ingreso' ? '+' : '−'}
-                    {formatearNumero(ajuste.cantidad)}
+                    {formatearCantidad(ajuste.cantidad, ajuste.producto.unidad)}
                   </span>
                   <button onClick={() => cambiarCantidad(ajuste.producto.unidad === 'kg' ? 0.5 : 1)}>+</button>
                 </div>
                 <div className="stk-cantidad-preview">
                   <span>
-                    {formatearNumero(ajuste.producto.stock)}
+                    {formatearCantidad(ajuste.producto.stock, ajuste.producto.unidad)}
                     {ajuste.producto.unidad === 'kg' ? ' kg' : ''} → queda
                   </span>
                   <span className="stk-cantidad-final">
-                    {formatearNumero(nuevoStock)}
+                    {formatearCantidad(nuevoStock, ajuste.producto.unidad)}
                     {ajuste.producto.unidad === 'kg' ? ' kg' : ''}
                   </span>
                 </div>

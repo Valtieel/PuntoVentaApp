@@ -22,6 +22,11 @@ function formatearNumero(n) {
   return Number(n).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 }
 
+// Stock y cantidades: los productos por kg se muestran al gramo (hasta 3 decimales), sin ceros de más
+function formatearCantidad(n, unidad) {
+  return Number(n).toLocaleString('es-AR', { maximumFractionDigits: unidad === 'kg' ? 3 : 2 });
+}
+
 function formatearFecha(f) {
   if (!f) return '—';
   const [y, m, d] = f.split('-');
@@ -310,12 +315,12 @@ function Productos() {
                 <td className="right">
                   <span className={p.stock <= p.stock_minimo ? 'prod-stock-low' : ''}>
                     {p.stock <= p.stock_minimo && '! '}
-                    {formatearNumero(p.stock)}
+                    {formatearCantidad(p.stock, p.unidad)}
                     {p.unidad === 'kg' && ' kg'}
                   </span>
                 </td>
                 <td className="right prod-cost">
-                  {formatearNumero(p.stock_minimo)}
+                  {formatearCantidad(p.stock_minimo, p.unidad)}
                   {p.unidad === 'kg' && ' kg'}
                 </td>
                 <td className={p.fecha_vencimiento && p.fecha_vencimiento <= fechaLimitePorVencer ? 'prod-vence-pronto' : 'prod-cost'}>
@@ -393,11 +398,11 @@ function Productos() {
 
             <label className="prod-field">
               <span>Stock{form.unidad === 'kg' ? ' (kg)' : ''}</span>
-              <input name="stock" type="number" step={form.unidad === 'kg' ? '0.1' : '1'} value={form.stock} onChange={handleChange} />
+              <input name="stock" type="number" step={form.unidad === 'kg' ? 'any' : '1'} value={form.stock} onChange={handleChange} />
             </label>
             <label className="prod-field">
               <span>Stock mínimo{form.unidad === 'kg' ? ' (kg)' : ''}</span>
-              <input name="stock_minimo" type="number" step={form.unidad === 'kg' ? '0.1' : '1'} value={form.stock_minimo} onChange={handleChange} />
+              <input name="stock_minimo" type="number" step={form.unidad === 'kg' ? 'any' : '1'} value={form.stock_minimo} onChange={handleChange} />
             </label>
 
             <label className="prod-field prod-field-full">
